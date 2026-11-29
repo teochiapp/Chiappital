@@ -1,7 +1,7 @@
 import React from 'react';
 import styled from 'styled-components';
 import { Layers, X, ChevronRight, BellRing } from 'lucide-react';
-import { getTVSymbol, RegionFlag, OpScoreCircle, ScanResultRow, ScanResultLeft, ScanResultSymbol, ScanResultName, ScanResultMeta, ScanResultSector, ScanResultRight, ScanResultPrice, ScanEmaChip, ScanTVLink, AlertActionBtn, ActionsWrap } from './ScreenerPage';
+import { getGoChartingUrl, RegionFlag, OpScoreCircle, ScanResultRow, ScanResultLeft, ScanResultSymbol, ScanResultName, ScanResultMeta, ScanResultSector, ScanResultRight, ScanResultPrice, ScanEmaChip, ScanTVLink, AlertActionBtn, ActionsWrap } from './ScreenerPage';
 
 // Estilos específicos para el Modal Centrado
 const Overlay = styled.div`
@@ -180,10 +180,10 @@ const ETFComponentsModal = ({
                   {/* Actions */}
                   <ActionsWrap style={{ marginLeft: '12px' }}>
                     <ScanTVLink
-                      href={`https://es.tradingview.com/chart/iI2KiaxW/?symbol=${getTVSymbol(s.symbol)}`}
+                      href={getGoChartingUrl(s.symbol)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      title="Ver en TradingView"
+                      title="Ver en GoCharting"
                     >
                       <ChevronRight size={16} />
                     </ScanTVLink>

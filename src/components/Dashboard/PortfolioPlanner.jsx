@@ -43,7 +43,7 @@ const PortfolioPlanner = () => {
   // Risk metrics cache
   const [metricsCache, setMetricsCache] = useState(() => {
     try {
-      const cached = localStorage.getItem('st_risk_metrics_v2');
+      const cached = localStorage.getItem('st_risk_metrics_v3');
       return cached ? JSON.parse(cached) : {};
     } catch { return {}; }
   });
@@ -71,7 +71,7 @@ const PortfolioPlanner = () => {
             for (const [sym, metric] of Object.entries(data.metrics || {})) {
               newMetrics[sym] = { ...metric, timestamp: now };
             }
-            localStorage.setItem('st_risk_metrics_v2', JSON.stringify(newMetrics));
+            localStorage.setItem('st_risk_metrics_v3', JSON.stringify(newMetrics));
             return newMetrics;
           });
         })

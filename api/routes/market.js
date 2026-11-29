@@ -3,6 +3,26 @@ const router = express.Router();
 const { getPool } = require('../database/db');
 const { runSync, ensureEmaSnapshots } = require('../services/marketSyncService');
 const { getMacroSummary, getSectorSummary } = require('../services/macroSectorService');
+const { createBondsService } = require('../services/bondsService');
+
+const bondsService = createBondsService();
+
+const BOND_DEFAULT_BETAS = {
+  Soberano: 0.45,
+  Provincial: 0.40,
+  International: 0.30,
+  ON: 0.25,
+  CER: 0.15,
+  DL: 0.15,
+  DUAL: 0.15,
+  TAMAR: 0.15,
+  BONCAP: 0.15,
+  LECAP: 0.10,
+  FIJA: 0.15,
+  Treasury: 0.05
+};
+
+const AR_SOVEREIGN_REGEX = /^(AO28|AL29|AL30|AL35|AL41|AE38|GD29|GD30|GD35|GD38|GD41|GD46|BPO[ABCD]\d|BPY26)[DC]?(\.BA)?$/i;
 
 // Lectura por clave primaria para precios y EMA de una lista visible.
 router.get('/instruments', async (req, res) => {
@@ -168,6 +188,7 @@ router.get('/risk-metrics', async (req, res) => {
     });
 
     const metrics = {};
+    const missingBetaSymbols = [];
     
     // 2. Fetch Beta from Finnhub Basic Financials
     for (const sym of symbolList) {
@@ -179,8 +200,8 @@ router.get('/risk-metrics', async (req, res) => {
           const response = await fetch(`https://finnhub.io/api/v1/stock/metric?symbol=${sym}&metric=all&token=${FINNHUB_API_KEY}`);
           if (response.ok) {
             const data = await response.json();
-            if (data && data.metric && data.metric.beta !== undefined) {
-              metrics[sym].beta = data.metric.beta;
+            if (data && data.metric && data.metric.beta !== undefined && data.metric.beta !== null && !isNaN(Number(data.metric.beta))) {
+              metrics[sym].beta = Number(data.metric.beta);
             }
           }
         } catch (err) {
@@ -188,11 +209,38 @@ router.get('/risk-metrics', async (req, res) => {
         }
       }
       
-      // Default to Beta = 1 if not found or crypto (so it doesn't skew to 0)
       if (metrics[sym].beta === null || isNaN(metrics[sym].beta)) {
-        // Crypto or missing Beta -> Assume 1.0 (neutral) or 2.0 (aggressive). Let's use 1.0 for neutral fallback, or 1.5 for crypto? 
-        // For now, if no beta is found, we don't assign it, and frontend will handle it (e.g. assume 1.0).
         metrics[sym].beta = null;
+        missingBetaSymbols.push(sym);
+      }
+    }
+
+    // 3. Beta por defecto para bonos (CompararFondos + patrones soberanos AR)
+    if (missingBetaSymbols.length > 0) {
+      let bondsByTicker = new Map();
+      try {
+        const bondPayload = await bondsService.getBonds();
+        for (const b of (bondPayload?.bonds || [])) {
+          if (b?.ticker) bondsByTicker.set(String(b.ticker).trim().toUpperCase(), b);
+        }
+      } catch (err) {
+        console.warn('No se pudo consultar bonos para beta default:', err.message);
+      }
+
+      for (const sym of missingBetaSymbols) {
+        const clean = sym.endsWith('.BA') ? sym.slice(0, -3) : sym;
+        const bond = bondsByTicker.get(sym) || bondsByTicker.get(clean);
+        if (bond) {
+          metrics[sym].beta = BOND_DEFAULT_BETAS[bond.tipo] ?? 0.30;
+          metrics[sym].betaSource = 'bond_default';
+          metrics[sym].bondType = bond.tipo;
+          metrics[sym].isBond = true;
+        } else if (AR_SOVEREIGN_REGEX.test(sym)) {
+          metrics[sym].beta = BOND_DEFAULT_BETAS.Soberano;
+          metrics[sym].betaSource = 'bond_default';
+          metrics[sym].bondType = 'Soberano';
+          metrics[sym].isBond = true;
+        }
       }
     }
 

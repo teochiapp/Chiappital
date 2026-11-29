@@ -2,6 +2,7 @@ import { readInstruments } from './marketReadService';
 import { priceConfig, buildPriceUrl, extractPriceFromResponse } from '../config/priceConfig';
 import yahooFinanceService from './yahooFinanceService';
 import loggerService from './loggerService';
+import { getBondQuotes, isKnownBond } from './bondsService';
 
 // Variables globales para estado de API
 let finnhubRateLimited = false;
@@ -26,6 +27,12 @@ class PriceService {
   async getCurrentPrice(symbol, force = false) {
     if (!symbol) return null;
     const cacheKey = symbol.toUpperCase();
+    const bondQuotes = await getBondQuotes([cacheKey], { force });
+    if (bondQuotes[cacheKey]) {
+      this.savePriceToCache(cacheKey, bondQuotes[cacheKey]);
+      return bondQuotes[cacheKey].price;
+    }
+    if (this.getPriceFromCache(cacheKey)?.isBond) return null;
     
     try {
       // Si está en modo demo, generar precio mock directamente
@@ -98,6 +105,7 @@ class PriceService {
     if (!symbol) return null;
     const cacheKey = symbol.toUpperCase();
     const cached = this.getPriceFromCache(cacheKey);
+    if (cached?.isBond && (cached.stale || Date.now() - cached.timestamp >= 15 * 60000)) return null;
     return cached && typeof cached.changePercent === 'number' && !isNaN(cached.changePercent)
       ? cached.changePercent
       : null;
@@ -211,6 +219,7 @@ class PriceService {
     for (const symbol of symbols) {
       const cached = this.getPriceFromCache(symbol.toUpperCase());
       quotes[symbol.toUpperCase()] = {
+        ...(cached?.isBond ? cached : {}),
         price: cached?.price ?? null,
         changePercent: Number.isFinite(cached?.changePercent) ? cached.changePercent : null,
         quoteTime: cached?.quoteTime ?? null,
@@ -224,6 +233,13 @@ class PriceService {
   // Consume el snapshot del Backend con fallback individual a Yahoo / Finnhub para los símbolos faltantes
   async getMultipleQuotes(symbols, force = false) {
     if (!symbols || symbols.length === 0) return {};
+    const bonds = await getBondQuotes(symbols, { force });
+    if (Object.keys(bonds).length) {
+      Object.entries(bonds).forEach(([symbol, quote]) => this.savePriceToCache(symbol, quote));
+      const equities = symbols.filter(symbol => !bonds[symbol.toUpperCase()]);
+      const other = equities.length ? await this.getMultipleQuotes(equities, force) : {};
+      return { ...other, ...bonds, ...Object.fromEntries(symbols.filter(symbol => bonds[symbol.toUpperCase()]).map(symbol => [symbol, bonds[symbol.toUpperCase()]])) };
+    }
     if (force) {
       this.invalidateMultiplePriceCache(symbols);
     }
@@ -491,6 +507,7 @@ class PriceService {
   // Método síncrono para leer desde la caché de localStorage (usado para inicializar al instante)
   getCachedEma21Distance(symbol, currentPrice) {
     if (!currentPrice || currentPrice <= 0) return null;
+    if (isKnownBond(symbol)) return null;
     
     if (this.config && this.config.demoMode) {
       const charSum = symbol.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
@@ -522,6 +539,7 @@ class PriceService {
 
   async getEma21Distance(symbol, currentPrice) {
     if (!symbol || !(currentPrice > 0)) return null;
+    if (isKnownBond(symbol)) return null;
     const key = symbol.toUpperCase();
     try {
       const rows = await readInstruments([key], 60 * 60 * 1000);

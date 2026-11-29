@@ -10,6 +10,7 @@ import AddCapitalModal from './AddCapitalModal';
 import { useRealTimePrices } from '../../hooks/useRealTimePrices';
 import companyLogoService from '../../services/companyLogoService';
 import { readInstruments } from '../../services/marketReadService';
+import priceService from '../../services/priceService';
 import { getStrategyDisplayName } from './TradeForm';
 import { colors, componentColors, getTradingColor, withOpacity } from '../../styles/colors';
 import { getTVSymbol } from '../Screener/ScreenerPage';
@@ -609,10 +610,11 @@ const ActivePositions = ({ openTrades, loading, error, onCloseTrade, onUpdateTra
     return diffDays;
   };
 
-  const formatCurrency = (amount) => {
+  const formatCurrency = (amount, bond = false) => {
     return new Intl.NumberFormat('es-ES', {
       style: 'currency',
-      currency: 'USD'
+      currency: 'USD',
+      maximumFractionDigits: bond ? 6 : 2,
     }).format(amount);
   };
 
@@ -804,7 +806,7 @@ const ActivePositions = ({ openTrades, loading, error, onCloseTrade, onUpdateTra
               <PositionDetails>
                 <DetailItem>
                   <DetailLabel>Precio Entrada</DetailLabel>
-                  <DetailValue>{formatCurrency(getTradeAttr(trade, 'entry_price'))}</DetailValue>
+                  <DetailValue>{formatCurrency(getTradeAttr(trade, 'entry_price'), priceService.getPriceFromCache(getTradeAttr(trade, 'symbol'))?.isBond)}</DetailValue>
                 </DetailItem>
                 <DetailItem>
                   <DetailLabel>Precio Actual</DetailLabel>
@@ -812,9 +814,18 @@ const ActivePositions = ({ openTrades, loading, error, onCloseTrade, onUpdateTra
                     {(() => {
                       const currentPrice = getPrice(getTradeAttr(trade, 'symbol'));
                       if (currentPrice === null) return <span style={{ color: '#95a5a6', fontSize: '0.9rem' }}>No disponible</span>;
-                      return currentPrice ? formatCurrency(currentPrice) : 'Cargando...';
+                      return currentPrice ? formatCurrency(currentPrice, priceService.getPriceFromCache(getTradeAttr(trade, 'symbol'))?.isBond) : 'Cargando...';
                     })()}
                   </CurrentPrice>
+                  {(() => {
+                    const quote = priceService.getPriceFromCache(getTradeAttr(trade, 'symbol'));
+                    if (!quote?.isBond) return null;
+                    return <span style={{ color: quote.stale ? '#fbbf24' : '#94a3b8', fontSize: '0.65rem' }}>
+                      CompararFondos · Rueda {quote.quoteDate || 'sin fecha'}
+                      {quote.conversion && ` · USD al MEP ${quote.exchangeRate}`}
+                      {quote.stale && ' · Desactualizado'}
+                    </span>;
+                  })()}
                 </DetailItem>
                 <DetailItem>
                   <DetailLabel>Var. Diaria</DetailLabel>

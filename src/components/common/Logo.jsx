@@ -6,13 +6,16 @@ const LogoContainer = styled.div`
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: ${props => props.gap || '0'};
+  gap: ${props => props.$gap || '0'};
+  min-width: 0;
+  flex-shrink: 0;
 `;
 
 const LogoImage = styled.img`
-  width: ${props => props.size || '48px'};
-  height: ${props => props.size || '48px'};
+  width: ${props => props.$size || '48px'};
+  height: ${props => props.$size || '48px'};
   object-fit: contain;
+  flex-shrink: 0;
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.1));
   transition: transform 0.2s ease;
 
@@ -23,12 +26,13 @@ const LogoImage = styled.img`
 
 const LogoText = styled.span`
   font-family: 'Vanilla Whale', sans-serif;
-  font-weight: ${props => props.weight || 'normal'};
-  font-size: 4rem;
+  font-weight: ${props => props.$weight || 'normal'};
+  font-size: ${props => props.$fontSize || '4rem'};
   letter-spacing: normal;
   color: #9B1B30;
   margin: 0;
   line-height: 1;
+  white-space: nowrap;
   text-rendering: geometricPrecision;
   -webkit-font-smoothing: antialiased;
 `;
@@ -51,7 +55,7 @@ const Logo = ({
 
   return (
     <LogoContainer
-      gap={gap}
+      $gap={gap}
       className={className}
       onClick={handleClick}
       style={{
@@ -71,11 +75,11 @@ const Logo = ({
       }}
       {...props}
     >
-      <LogoImage src="/logo-simple-trade.png" alt="Logo" size={size} />
+      <LogoImage src="/logo-simple-trade.png" alt="Logo" $size={size} />
       {showText && (
         <LogoText
-          fontSize={fontSize}
-          weight={weight}
+          $fontSize={fontSize}
+          $weight={weight}
         >
           Chiappital
         </LogoText>

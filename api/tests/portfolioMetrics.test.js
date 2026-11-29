@@ -83,3 +83,36 @@ test('historical max drawdown remembers a fall after recovery, and requires 52 o
   near(maxDrawdown52w(Array(52).fill(100)), 0);
   assert.equal(maxDrawdown52w([100, 50, 100]), null);
 });
+
+test('assigns default estimated betas for Argentine and typed bonds without breaking unknown tickers', async () => {
+  const { portfolioRisk } = await modulePromise;
+  const risk = portfolioRisk(
+    [row('AO28D', 6), row('YMCID', 10), row('S30J6', 10), row('AAPL', 74)],
+    {
+      AAPL: { beta: 1.2 },
+      YMCID: { beta: null, bondType: 'ON', isBond: true },
+      S30J6: { beta: null, bondType: 'LECAP', isBond: true },
+    }
+  );
+  assert.equal(risk.betaMissing, 0);
+  near(risk.betaEstimated, 26);
+  near(risk.beta, (6 * 0.45 + 10 * 0.25 + 10 * 0.10 + 74 * 1.2) / 100);
+});
+
+test('daily return exposes partial coverage and last session estimate while preserving missing', async () => {
+  const { dailyPortfolioReturn } = await modulePromise;
+  const now = Date.parse('2026-11-29T04:00:00Z'); // Sunday
+  const friday = Date.parse('2026-11-27T20:00:00Z');
+  const res = dailyPortfolioReturn(
+    [row('NVDA', 50), row('AO28D', 6)],
+    {
+      NVDA: { price: 150, changePercent: 2, quoteTime: friday },
+      AO28D: { price: 80, changePercent: 1, isBond: true, quoteDate: '2026-11-27', stale: false },
+    },
+    now
+  );
+  assert.equal(res.covered, 0);
+  near(res.missing, 56);
+  near(res.lastSessionCovered, 56);
+  near(res.lastSessionPercent, (50 * 2 + 6 * 1) / 100);
+});

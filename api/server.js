@@ -30,6 +30,7 @@ const personalRouter = require('./routes/personal');
 const alertsRouter = require('./routes/alerts');
 const marketRouter = require('./routes/market');
 const backtestingRouter = require('./routes/backtesting');
+const bondsRouter = require('./routes/bonds');
 const knowledgeRouter = require('./routes/knowledge');
 const logger = require('./utils/logger');
 
@@ -141,6 +142,7 @@ app.use('/api/market', marketRouter);
 
 // Backtesting
 app.use('/api/backtesting', backtestingRouter);
+app.use('/api/bonds', bondsRouter);
 
 // ─── 404 ──────────────────────────────────────────────────────────────────────
 app.use((req, res) => {

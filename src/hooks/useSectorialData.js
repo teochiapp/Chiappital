@@ -4,7 +4,7 @@ import { GICS_SECTORS } from '../components/Lab/SectorAnalysis';
 import { REGIONS } from '../components/Lab/CountryAnalysis';
 import { computeRrgGroup } from '../utils/rrgCalculator';
 
-const CACHE_KEY = 'chiappital_sectorial_v4';
+const CACHE_KEY = 'chiappital_sectorial_v7';
 const FRESH_TTL = 15 * 60 * 1000;         // 15 minutos fresco
 const MAX_STALE_TTL = 48 * 60 * 60 * 1000; // 48 horas apto para render instantáneo SWR
 
@@ -46,7 +46,7 @@ export const useSectorialData = () => {
       const chunk = allSymbols.slice(i, i + BATCH_SIZE);
       const promises = chunk.map(async (item) => {
         try {
-          const candles = await yahooFinanceService.getCandles(item.ticker, '1d', '6mo');
+          const candles = await yahooFinanceService.getCandles(item.ticker, '1d', '2y');
           if (!candles || candles.length < 22) {
             return { ...item, error: 'Datos insuficientes' };
           }
@@ -135,17 +135,20 @@ export const useSectorialData = () => {
 
       if (backendData && (backendData.sectors?.length > 0 || backendData.regions?.length > 0)) {
         const hasRrg = backendData.rrg && (backendData.rrg.sectors?.length > 0 || backendData.rrg.regions?.length > 0);
+        const hasEmas = backendData.rrg?.sectors?.some(s => s.ema21 != null);
+        const hasGeoUpdated = backendData.rrg?.regions?.some(r => r.ticker === 'ARGT')
+          && backendData.rrg?.regions?.some(r => r.ticker === 'INDA');
         const payload = {
           sectors: backendData.sectors || [],
           regions: backendData.regions || [],
           rrg: backendData.rrg || { benchmark: 'SPY', sectors: [], regions: [] }
         };
         setData(payload);
-        if (hasRrg) {
+        if (hasRrg && hasEmas && hasGeoUpdated) {
           saveCachedData(payload);
           return;
         }
-        // Si el backend remoto aún no tiene RRG desplegado, enriquecemos en cliente
+        // Si el backend remoto aún no tiene los nuevos índices/EMAs desplegados, enriquecemos en cliente
         await runClientFallback();
         return;
       }

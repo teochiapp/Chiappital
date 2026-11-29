@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import styled, { keyframes } from 'styled-components';
-import { Compass, Info } from 'lucide-react';
+import { Compass, ExternalLink, Info, LineChart, X } from 'lucide-react';
 
 const QUADRANTS = {
   improving: {
@@ -56,6 +56,46 @@ const TRAIL_OPTIONS = [
   { id: 'medium', label: 'Medio', count: 7 },
   { id: 'long', label: 'Largo', count: 10 }
 ];
+
+// Acciones / tickers representativos más importantes de cada índice o sector
+const EXEMPLAR_TICKERS = {
+  XLK: ['NVDA', 'AAPL', 'MSFT', 'AVGO', 'ORCL', 'PLTR'],
+  IGV: ['MSFT', 'ORCL', 'CRM', 'NOW', 'PLTR', 'INTU'],
+  SMH: ['NVDA', 'TSM', 'AVGO', 'MU', 'AMD', 'ASML'],
+  CIBR: ['CRWD', 'PANW', 'FTNT', 'ZS', 'NET', 'OKTA'],
+  NCLD: ['CRWV', 'NBIS', 'IREN', 'CIFR', 'APLD', 'WULF'],
+  PRAM: ['MU', 'SNDK', 'LITE', 'COHR', 'WDC', 'STX'],
+  MAGS: ['NVDA', 'AAPL', 'MSFT', 'AMZN', 'GOOGL', 'META', 'TSLA'],
+  'BTC-USD': ['IBIT', 'MSTR', 'COIN', 'MARA', 'RIOT', 'IREN'],
+  BTC: ['IBIT', 'MSTR', 'COIN', 'MARA', 'RIOT', 'IREN'],
+  XLY: ['AMZN', 'TSLA', 'HD', 'MCD', 'BKNG', 'LOW'],
+  XLC: ['META', 'GOOGL', 'NFLX', 'TMUS', 'DIS', 'SPOT'],
+  XLF: ['BRK.B', 'JPM', 'V', 'MA', 'BAC', 'GS'],
+  XLI: ['GE', 'CAT', 'RTX', 'UBER', 'UNP', 'HON'],
+  XLV: ['LLY', 'UNH', 'JNJ', 'ABBV', 'MRK', 'ISRG'],
+  XLP: ['WMT', 'COST', 'PG', 'KO', 'PEP', 'PM'],
+  XLE: ['XOM', 'CVX', 'COP', 'SLB', 'EOG', 'WMB'],
+  XLU: ['NEE', 'CEG', 'SO', 'DUK', 'VST', 'AEP'],
+  XLRE: ['PLD', 'WELL', 'AMT', 'EQIX', 'DLR', 'O'],
+  XLB: ['LIN', 'SHW', 'NEM', 'FCX', 'ECL', 'NUE'],
+  IWM: ['CRDO', 'INSM', 'FTAI', 'FN', 'SOUN', 'HIMS'],
+  ARGT: ['MELI', 'YPF', 'GGAL', 'VIST', 'BMA', 'PAM'],
+  EWZ: ['NU', 'PBR', 'VALE', 'ITUB', 'BBD', 'ABEV'],
+  FXI: ['BABA', 'PDD', 'JD', 'BIDU', 'NIO', 'TCEHY'],
+  VGK: ['ASML', 'SAP', 'NVO', 'LVMUY', 'AZN', 'SHEL'],
+  EWJ: ['TM', 'SONY', 'MUFG', 'HMC', 'SMFG', 'NMR'],
+  EWY: ['CPNG', 'KB', 'SHG', 'PKX', 'KT', 'SKM'],
+  EWC: ['RY', 'SHOP', 'TD', 'ENB', 'BMO', 'CNQ'],
+  INDA: ['HDB', 'IBN', 'INFY', 'WIT', 'RDY', 'MMYT'],
+  EEM: ['TSM', 'BABA', 'MELI', 'NU', 'PDD', 'INFY'],
+  '^MERV': ['YPF', 'GGAL', 'VIST', 'PAM', 'BMA', 'CEPU']
+};
+
+function getGoChartingUrl(ticker) {
+  const raw = String(ticker || '').trim().toUpperCase();
+  const normalized = raw === 'BTC-USD' || raw === 'BTC' ? 'BTCUSD' : raw.replace(/^\^/, '');
+  return `https://gocharting.com/terminal?ticker=${encodeURIComponent(normalized)}`;
+}
 
 // Partículas ambientales determinísticas para dar profundidad sutil al canvas oscuro
 const AMBIENT_DOTS = [
@@ -154,6 +194,7 @@ const TRAIL_STORAGE_KEY = 'chiappital_rrg_trail_size';
 
 const SectorRotationChart = ({ items = [], loading = false, activeTab = 'sectores' }) => {
   const [hoveredId, setHoveredId] = useState(null);
+  const [selectedId, setSelectedId] = useState(null);
   const [selectedQuadrant, setSelectedQuadrant] = useState('all');
   const [trailSize, setTrailSize] = useState(() => {
     try {
@@ -162,6 +203,20 @@ const SectorRotationChart = ({ items = [], loading = false, activeTab = 'sectore
     } catch { /* ignorar */ }
     return 'long';
   });
+
+  useEffect(() => {
+    setSelectedId(null);
+    setHoveredId(null);
+  }, [activeTab]);
+
+  useEffect(() => {
+    if (!selectedId) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setSelectedId(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedId]);
 
   const handleTrailSizeChange = (id) => {
     setTrailSize(id);
@@ -231,7 +286,8 @@ const SectorRotationChart = ({ items = [], loading = false, activeTab = 'sectore
   const toPx = (x) => PAD.left + ((x + domainX) / (2 * domainX)) * PLOT_W;
   const toPy = (y) => PAD.top + ((domainY - y) / (2 * domainY)) * PLOT_H;
 
-  const hoveredItem = projected.find(p => p.id === hoveredId) || null;
+  const selectedItem = projected.find(p => p.id === selectedId) || null;
+  const activeHighlightId = hoveredId ?? selectedId;
 
   const xTicks = [-2, -1, 0, 1, 2];
   const yTicks = [-2, -1, 1, 2];
@@ -248,7 +304,7 @@ const SectorRotationChart = ({ items = [], loading = false, activeTab = 'sectore
             <BenchmarkBadge>BENCHMARK: SPY (0, 0)</BenchmarkBadge>
           </TitleRow>
           <CardSubtitle>
-            Evolución de la fuerza relativa y su momentum en 4 cuadrantes para los {entityLabel}. Pasá el cursor por cualquier trayectoria o ticker para inspeccionar su rotación.
+            Evolución de la fuerza relativa y su momentum en 4 cuadrantes para los {entityLabel}. Hacé click en cualquier ticker o ETF para ver sus datos, acciones líderes y abrir el gráfico en GoCharting.
           </CardSubtitle>
         </TitleBlock>
 
@@ -554,8 +610,8 @@ const SectorRotationChart = ({ items = [], loading = false, activeTab = 'sectore
               const matchesFilter = selectedQuadrant === 'all' || item.quadrant === selectedQuadrant;
               if (!matchesFilter) return null;
 
-              const isHovered = hoveredId === item.id;
-              const isDimmed = hoveredId !== null && !isHovered;
+              const isHighlighted = activeHighlightId === item.id;
+              const isDimmed = activeHighlightId !== null && !isHighlighted;
               const opacity = isDimmed ? 0.14 : 1;
               const labelPos = labelMap.get(item.id);
 
@@ -568,8 +624,9 @@ const SectorRotationChart = ({ items = [], loading = false, activeTab = 'sectore
                     cursor: 'pointer'
                   }}
                   onMouseEnter={() => setHoveredId(item.id)}
+                  onClick={() => setSelectedId(item.id)}
                 >
-                  {/* Hitbox invisible más ancho para facilitar hover */}
+                  {/* Hitbox invisible más ancho para facilitar hover y click */}
                   <path
                     d={item.pathD}
                     fill="none"
@@ -582,7 +639,7 @@ const SectorRotationChart = ({ items = [], loading = false, activeTab = 'sectore
                     d={item.pathD}
                     fill="none"
                     stroke={`url(#trail-grad-${item.id})`}
-                    strokeWidth={isHovered ? 3.1 : 2.15}
+                    strokeWidth={isHighlighted ? 3.1 : 2.15}
                     strokeLinecap="round"
                     strokeLinejoin="round"
                   />
@@ -591,13 +648,13 @@ const SectorRotationChart = ({ items = [], loading = false, activeTab = 'sectore
                   <circle
                     cx={item.startPx}
                     cy={item.startPy}
-                    r={isHovered ? 3 : 2}
+                    r={isHighlighted ? 3 : 2}
                     fill={item.qMeta.stroke}
-                    opacity={isHovered ? 0.85 : 0.45}
+                    opacity={isHighlighted ? 0.85 : 0.45}
                   />
 
-                  {/* Puntos intermedios visibles cuando se hace hover */}
-                  {isHovered && item.pts.slice(1, -1).map((pt, idx) => (
+                  {/* Puntos intermedios visibles al resaltar */}
+                  {isHighlighted && item.pts.slice(1, -1).map((pt, idx) => (
                     <circle
                       key={idx}
                       cx={pt.px}
@@ -612,9 +669,9 @@ const SectorRotationChart = ({ items = [], loading = false, activeTab = 'sectore
                   <circle
                     cx={item.px}
                     cy={item.py}
-                    r={isHovered ? 12 : 8.5}
+                    r={isHighlighted ? 12 : 8.5}
                     fill={item.qMeta.color}
-                    opacity={isHovered ? 0.34 : 0.24}
+                    opacity={isHighlighted ? 0.34 : 0.24}
                     filter={`url(#rrg-glow-${item.quadrant})`}
                   />
 
@@ -622,7 +679,7 @@ const SectorRotationChart = ({ items = [], loading = false, activeTab = 'sectore
                   <circle
                     cx={item.px}
                     cy={item.py}
-                    r={isHovered ? 6.5 : 5}
+                    r={isHighlighted ? 6.5 : 5}
                     fill={item.qMeta.color}
                     filter={`url(#rrg-glow-${item.quadrant})`}
                   />
@@ -631,13 +688,13 @@ const SectorRotationChart = ({ items = [], loading = false, activeTab = 'sectore
                   <circle
                     cx={item.px}
                     cy={item.py}
-                    r={isHovered ? 3.2 : 2.4}
+                    r={isHighlighted ? 3.2 : 2.4}
                     fill="#ffffff"
                   />
 
-                  {/* Etiqueta del ticker con anti-colisión */}
+                  {/* Etiqueta del ticker clicable con anti-colisión */}
                   {labelPos && (
-                    <g pointerEvents="none">
+                    <g>
                       {Math.hypot(labelPos.x - item.px, labelPos.y + 8 - item.py) > 22 && (
                         <line
                           x1={item.px}
@@ -647,13 +704,22 @@ const SectorRotationChart = ({ items = [], loading = false, activeTab = 'sectore
                           stroke={item.qMeta.color}
                           strokeOpacity="0.35"
                           strokeWidth="1"
+                          pointerEvents="none"
                         />
                       )}
+                      <rect
+                        x={labelPos.x - 2}
+                        y={labelPos.y - 2}
+                        width={labelPos.w + 4}
+                        height={labelPos.h + 4}
+                        rx="4"
+                        fill="transparent"
+                      />
                       <text
                         x={labelPos.x + 2}
                         y={labelPos.y + 12}
-                        fill={isHovered ? '#ffffff' : '#e2e8f0'}
-                        fontSize={isHovered ? '12.5' : '11'}
+                        fill={isHighlighted ? '#ffffff' : '#e2e8f0'}
+                        fontSize={isHighlighted ? '12.5' : '11'}
                         fontWeight="800"
                         fontFamily="monospace"
                         style={{
@@ -668,57 +734,165 @@ const SectorRotationChart = ({ items = [], loading = false, activeTab = 'sectore
               );
             })}
           </StyledSvg>
-
-          {/* Tooltip flotante glassmorphism */}
-          {hoveredItem && (
-            <TooltipCard
-              $alignRight={hoveredItem.px > VIEW_W * 0.62}
-              $alignBottom={hoveredItem.py > VIEW_H * 0.55}
-              $borderColor={hoveredItem.qMeta.border}
-            >
-              <TooltipTop>
-                <div>
-                  <TooltipTicker>{hoveredItem.ticker}</TooltipTicker>
-                  <TooltipName>{hoveredItem.name}</TooltipName>
-                </div>
-                <QuadrantPill $color={hoveredItem.qMeta.color} $bg={hoveredItem.qMeta.bg} $border={hoveredItem.qMeta.border}>
-                  {hoveredItem.qMeta.label}
-                </QuadrantPill>
-              </TooltipTop>
-
-              <TooltipGrid>
-                <MetricCell>
-                  <span>Fuerza Rel. vs SPY</span>
-                  <strong style={{ color: hoveredItem.x >= 0 ? '#34d399' : '#f87171' }}>
-                    {formatSigned(hoveredItem.x, 2)} ({formatSigned(hoveredItem.rawRs, 2, '%')})
-                  </strong>
-                </MetricCell>
-                <MetricCell>
-                  <span>Momentum RS</span>
-                  <strong style={{ color: hoveredItem.y >= 0 ? '#60a5fa' : '#fbbf24' }}>
-                    {formatSigned(hoveredItem.y, 2)} ({hoveredItem.y >= 0 ? 'acelera' : 'frena'})
-                  </strong>
-                </MetricCell>
-                <MetricCell>
-                  <span>Semanal</span>
-                  <strong style={{ color: (hoveredItem.weeklyPerf || 0) >= 0 ? '#34d399' : '#f87171' }}>
-                    {formatSigned(hoveredItem.weeklyPerf, 2, '%')}
-                  </strong>
-                </MetricCell>
-                <MetricCell>
-                  <span>Mensual</span>
-                  <strong style={{ color: (hoveredItem.monthlyPerf || 0) >= 0 ? '#34d399' : '#f87171' }}>
-                    {formatSigned(hoveredItem.monthlyPerf, 2, '%')}
-                  </strong>
-                </MetricCell>
-              </TooltipGrid>
-
-              <TooltipFoot>
-                Trayectoria: {hoveredItem.pts[0]?.date} → {hoveredItem.pts[hoveredItem.pts.length - 1]?.date}
-              </TooltipFoot>
-            </TooltipCard>
-          )}
         </CanvasFrame>
+      )}
+
+      {/* Modal de detalle al hacer click en un ticker o ETF */}
+      {selectedItem && (
+        <ModalOverlay onClick={() => setSelectedId(null)}>
+          <DetailModal
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="rrg-modal-title"
+            $borderColor={selectedItem.qMeta.border}
+            onClick={e => e.stopPropagation()}
+          >
+            <ModalHeader>
+              <div>
+                <ModalTitleRow>
+                  <ModalTicker id="rrg-modal-title">{selectedItem.ticker}</ModalTicker>
+                  {selectedItem.price > 0 && (
+                    <ModalPrice>${selectedItem.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</ModalPrice>
+                  )}
+                  <QuadrantPill
+                    $color={selectedItem.qMeta.color}
+                    $bg={selectedItem.qMeta.bg}
+                    $border={selectedItem.qMeta.border}
+                  >
+                    {selectedItem.qMeta.label}
+                  </QuadrantPill>
+                </ModalTitleRow>
+                <ModalSubtitle>{selectedItem.name} · {selectedItem.qMeta.shortDesc}</ModalSubtitle>
+              </div>
+              <ModalCloseBtn onClick={() => setSelectedId(null)} aria-label="Cerrar detalle">
+                <X size={18} />
+              </ModalCloseBtn>
+            </ModalHeader>
+
+            <EmaSection>
+              <SectionSmallTitle>Distancia a Medias Móviles (Diarias)</SectionSmallTitle>
+              <EmaGrid>
+                {[
+                  { label: 'EMA 21', value: selectedItem.ema21, dist: selectedItem.ema21Dist, maxBar: 12 },
+                  { label: 'EMA 200', value: selectedItem.ema200, dist: selectedItem.ema200Dist, maxBar: 25 }
+                ].map(ema => {
+                  const hasData = typeof ema.dist === 'number' && Number.isFinite(ema.dist) && ema.value > 0;
+                  const toneColor = !hasData
+                    ? '#64748b'
+                    : Math.abs(ema.dist) < 1
+                      ? '#fbbf24'
+                      : ema.dist >= 0
+                        ? '#34d399'
+                        : '#f87171';
+                  const pctWidth = hasData ? Math.min(50, (Math.abs(ema.dist) / ema.maxBar) * 50) : 0;
+                  return (
+                    <EmaCard key={ema.label}>
+                      <EmaCardTop>
+                        <span>{ema.label}</span>
+                        <strong style={{ color: toneColor }}>
+                          {hasData ? formatSigned(ema.dist, 2, '%') : '—'}
+                        </strong>
+                      </EmaCardTop>
+                      <EmaPriceRow>
+                        {hasData
+                          ? `${ema.label}: $${ema.value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                          : 'Historial < 200 sesiones'}
+                      </EmaPriceRow>
+                      <EmaTrack>
+                        <EmaCenterMark />
+                        {hasData && (
+                          <EmaFill
+                            $color={toneColor}
+                            $positive={ema.dist >= 0}
+                            $width={pctWidth}
+                          />
+                        )}
+                      </EmaTrack>
+                    </EmaCard>
+                  );
+                })}
+              </EmaGrid>
+            </EmaSection>
+
+            <MetricsGrid>
+              <MetricBox>
+                <span>Fuerza Rel. vs SPY</span>
+                <strong style={{ color: selectedItem.x >= 0 ? '#34d399' : '#f87171' }}>
+                  {formatSigned(selectedItem.x, 2)}
+                </strong>
+                <small>{formatSigned(selectedItem.rawRs, 2, '%')} vs SPY</small>
+              </MetricBox>
+              <MetricBox>
+                <span>Momentum RS</span>
+                <strong style={{ color: selectedItem.y >= 0 ? '#60a5fa' : '#fbbf24' }}>
+                  {formatSigned(selectedItem.y, 2)}
+                </strong>
+                <small>{selectedItem.y >= 0 ? 'Acelerando ▲' : 'Frenando ▼'}</small>
+              </MetricBox>
+              <MetricBox>
+                <span>Diario</span>
+                <strong style={{ color: (selectedItem.dailyPerf || 0) >= 0 ? '#34d399' : '#f87171' }}>
+                  {formatSigned(selectedItem.dailyPerf, 2, '%')}
+                </strong>
+                <small>Última sesión</small>
+              </MetricBox>
+              <MetricBox>
+                <span>Semanal</span>
+                <strong style={{ color: (selectedItem.weeklyPerf || 0) >= 0 ? '#34d399' : '#f87171' }}>
+                  {formatSigned(selectedItem.weeklyPerf, 2, '%')}
+                </strong>
+                <small>Últimos 5 días</small>
+              </MetricBox>
+              <MetricBox>
+                <span>Mensual</span>
+                <strong style={{ color: (selectedItem.monthlyPerf || 0) >= 0 ? '#34d399' : '#f87171' }}>
+                  {formatSigned(selectedItem.monthlyPerf, 2, '%')}
+                </strong>
+                <small>21 sesiones</small>
+              </MetricBox>
+              <MetricBox>
+                <span>Estela</span>
+                <strong style={{ color: '#e2e8f0', fontSize: '0.78rem' }}>
+                  {selectedItem.pts[0]?.date}
+                </strong>
+                <small>→ {selectedItem.pts[selectedItem.pts.length - 1]?.date}</small>
+              </MetricBox>
+            </MetricsGrid>
+
+            {(EXEMPLAR_TICKERS[selectedItem.ticker] || []).length > 0 && (
+              <ExemplarsSection>
+                <ExemplarsTitle>Acciones / tickers ejemplares del índice</ExemplarsTitle>
+                <ExemplarList>
+                  {EXEMPLAR_TICKERS[selectedItem.ticker].map(sym => (
+                    <ExemplarLink
+                      key={sym}
+                      href={getGoChartingUrl(sym)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={`Ver ${sym} en GoCharting`}
+                    >
+                      <span>{sym}</span>
+                      <ExternalLink size={11} />
+                    </ExemplarLink>
+                  ))}
+                </ExemplarList>
+              </ExemplarsSection>
+            )}
+
+            <ModalActions>
+              <ChartCtaLink
+                href={getGoChartingUrl(selectedItem.ticker)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <LineChart size={16} />
+                Ver gráfico en GoCharting
+                <ExternalLink size={14} />
+              </ChartCtaLink>
+              <SecondaryBtn onClick={() => setSelectedId(null)}>Cerrar</SecondaryBtn>
+            </ModalActions>
+          </DetailModal>
+        </ModalOverlay>
       )}
 
       {/* Resumen interactivo de los 4 cuadrantes */}
@@ -742,13 +916,14 @@ const SectorRotationChart = ({ items = [], loading = false, activeTab = 'sectore
                       <SectorChip
                         key={it.id}
                         $color={q.color}
-                        $active={hoveredId === it.id}
+                        $active={activeHighlightId === it.id}
                         onMouseEnter={() => {
                           setSelectedQuadrant('all');
                           setHoveredId(it.id);
                         }}
                         onMouseLeave={() => setHoveredId(null)}
-                        title={`${it.name} · RS: ${formatSigned(it.x, 2)} · Mom: ${formatSigned(it.y, 2)}`}
+                        onClick={() => setSelectedId(it.id)}
+                        title={`Click para ver detalle de ${it.name} (${it.ticker})`}
                       >
                         <DotIndicator $color={q.color} />
                         <strong>{it.ticker.replace('-USD', '')}</strong>
@@ -951,96 +1126,319 @@ const EmptyChart = styled.div`
   padding: 1.5rem;
 `;
 
-const TooltipCard = styled.div`
-  position: absolute;
-  top: ${p => p.$alignBottom ? 'auto' : '16px'};
-  bottom: ${p => p.$alignBottom ? '56px' : 'auto'};
-  left: ${p => p.$alignRight ? '18px' : 'auto'};
-  right: ${p => p.$alignRight ? 'auto' : '18px'};
-  width: 278px;
-  background: rgba(10, 15, 28, 0.92);
-  backdrop-filter: blur(12px);
-  border: 1px solid ${p => p.$borderColor || 'rgba(148, 163, 184, 0.22)'};
-  border-radius: 12px;
-  padding: 0.85rem 1rem;
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
-  pointer-events: none;
-  z-index: 5;
-
-  @media (max-width: 640px) {
-    position: static;
-    width: auto;
-    margin: 0.75rem;
-  }
+const ModalOverlay = styled.div`
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background: rgba(2, 6, 23, 0.72);
+  backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  animation: ${fadeIn} 0.18s ease-out;
 `;
 
-const TooltipTop = styled.div`
+const DetailModal = styled.div`
+  width: 100%;
+  max-width: 470px;
+  background: linear-gradient(180deg, #111b2e 0%, #0b1220 100%);
+  border: 1px solid ${p => p.$borderColor || 'rgba(148, 163, 184, 0.25)'};
+  border-radius: 16px;
+  padding: 1.35rem 1.45rem;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+`;
+
+const ModalHeader = styled.div`
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 0.5rem;
-  margin-bottom: 0.65rem;
+  gap: 0.75rem;
 `;
 
-const TooltipTicker = styled.div`
-  font-family: monospace;
-  font-size: 1rem;
-  font-weight: 800;
+const ModalTitleRow = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+`;
+
+const ModalTicker = styled.h3`
+  margin: 0;
+  font-family: 'Unbounded', monospace;
+  font-size: 1.3rem;
+  font-weight: 700;
   color: #ffffff;
 `;
 
-const TooltipName = styled.div`
-  font-size: 0.78rem;
+const ModalPrice = styled.span`
+  font-family: monospace;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #cbd5e1;
+  background: rgba(148, 163, 184, 0.1);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  padding: 0.16rem 0.5rem;
+  border-radius: 6px;
+`;
+
+const EmaSection = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+`;
+
+const SectionSmallTitle = styled.div`
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
   color: #94a3b8;
+`;
+
+const EmaGrid = styled.div`
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.65rem;
+`;
+
+const EmaCard = styled.div`
+  background: rgba(2, 6, 23, 0.56);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 10px;
+  padding: 0.65rem 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.32rem;
+`;
+
+const EmaCardTop = styled.div`
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+
+  span {
+    font-family: monospace;
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: #94a3b8;
+  }
+
+  strong {
+    font-family: monospace;
+    font-size: 1rem;
+    font-weight: 800;
+  }
+`;
+
+const EmaPriceRow = styled.div`
+  font-family: monospace;
+  font-size: 0.72rem;
+  color: #64748b;
+`;
+
+const EmaTrack = styled.div`
+  position: relative;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.12);
+  margin-top: 0.15rem;
+  overflow: hidden;
+`;
+
+const EmaCenterMark = styled.div`
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(226, 232, 240, 0.4);
+`;
+
+const EmaFill = styled.div`
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: ${p => p.$positive ? '50%' : `${50 - p.$width}%`};
+  width: ${p => `${p.$width}%`};
+  background: ${p => p.$color};
+  border-radius: 999px;
+`;
+
+const ModalSubtitle = styled.p`
+  margin: 0.3rem 0 0;
+  font-size: 0.84rem;
+  color: #94a3b8;
+`;
+
+const ModalCloseBtn = styled.button`
+  background: rgba(148, 163, 184, 0.08);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  color: #94a3b8;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  flex-shrink: 0;
+
+  &:hover {
+    color: #ffffff;
+    background: rgba(148, 163, 184, 0.18);
+  }
 `;
 
 const QuadrantPill = styled.span`
   font-family: monospace;
-  font-size: 0.66rem;
+  font-size: 0.68rem;
   font-weight: 800;
   letter-spacing: 0.08em;
   color: ${p => p.$color};
   background: ${p => p.$bg};
   border: 1px solid ${p => p.$border};
-  padding: 0.2rem 0.5rem;
+  padding: 0.22rem 0.55rem;
   border-radius: 6px;
   white-space: nowrap;
 `;
 
-const TooltipGrid = styled.div`
+const MetricsGrid = styled.div`
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.55rem 0.75rem;
-  padding-top: 0.55rem;
-  border-top: 1px solid rgba(148, 163, 184, 0.12);
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.6rem;
+
+  @media (max-width: 480px) {
+    grid-template-columns: repeat(2, 1fr);
+  }
 `;
 
-const MetricCell = styled.div`
+const MetricBox = styled.div`
+  background: rgba(2, 6, 23, 0.48);
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  border-radius: 10px;
+  padding: 0.65rem 0.75rem;
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
+  gap: 0.18rem;
 
   span {
-    font-size: 0.68rem;
+    font-size: 0.66rem;
     color: #64748b;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.05em;
   }
 
   strong {
     font-family: monospace;
-    font-size: 0.82rem;
+    font-size: 0.98rem;
     font-weight: 700;
+  }
+
+  small {
+    font-family: monospace;
+    font-size: 0.68rem;
+    color: #94a3b8;
   }
 `;
 
-const TooltipFoot = styled.div`
-  margin-top: 0.6rem;
-  padding-top: 0.45rem;
-  border-top: 1px solid rgba(148, 163, 184, 0.1);
+const ExemplarsSection = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-top: 0.2rem;
+`;
+
+const ExemplarsTitle = styled.div`
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #94a3b8;
+`;
+
+const ExemplarList = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+`;
+
+const ExemplarLink = styled.a`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.34rem 0.65rem;
+  border-radius: 8px;
+  background: rgba(30, 41, 59, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  color: #e2e8f0;
   font-family: monospace;
-  font-size: 0.7rem;
-  color: #64748b;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: all 0.15s ease;
+
+  svg {
+    opacity: 0.6;
+  }
+
+  &:hover {
+    border-color: #38bdf8;
+    color: #ffffff;
+    background: rgba(56, 189, 248, 0.16);
+    transform: translateY(-1px);
+    svg { opacity: 1; }
+  }
+`;
+
+const ModalActions = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid rgba(148, 163, 184, 0.12);
+`;
+
+const ChartCtaLink = styled.a`
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background: linear-gradient(135deg, #2563eb, #0ea5e9);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.9rem;
+  text-decoration: none;
+  padding: 0.72rem 1rem;
+  border-radius: 10px;
+  transition: all 0.18s ease;
+
+  &:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 22px rgba(14, 165, 233, 0.35);
+  }
+`;
+
+const SecondaryBtn = styled.button`
+  background: rgba(148, 163, 184, 0.08);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  color: #cbd5e1;
+  font-weight: 600;
+  font-size: 0.86rem;
+  padding: 0.72rem 1rem;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+
+  &:hover {
+    background: rgba(148, 163, 184, 0.16);
+    color: #ffffff;
+  }
 `;
 
 const QuadrantSummaryGrid = styled.div`

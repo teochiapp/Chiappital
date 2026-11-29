@@ -27,14 +27,21 @@ function deriveMarketStateFromPeriod(period, nowSec = Math.floor(Date.now() / 10
   return 'CLOSED';
 }
 
-async function fetchYahooChartDirect(symbol, { range = '2y', interval = '1d', timeoutMs = 15000 } = {}) {
+async function fetchYahooChartDirect(symbol, { range = '2y', interval = '1d', timeoutMs = 15000, period1, period2 } = {}) {
   const mapped = mapYahooSymbol(symbol);
   const encoded = encodeURIComponent(mapped);
   const hosts = ['query1.finance.yahoo.com', 'query2.finance.yahoo.com'];
   let lastError = null;
 
   for (let h = 0; h < hosts.length; h++) {
-    const url = `https://${hosts[h]}/v8/finance/chart/${encoded}?interval=${encodeURIComponent(interval)}&range=${encodeURIComponent(range)}`;
+    const params = new URLSearchParams({ interval });
+    if (period1 != null && period2 != null) {
+      params.set('period1', String(Math.floor(new Date(period1).getTime() / 1000)));
+      params.set('period2', String(Math.floor(new Date(period2).getTime() / 1000)));
+    } else {
+      params.set('range', range);
+    }
+    const url = `https://${hosts[h]}/v8/finance/chart/${encoded}?${params}`;
     try {
       const response = await fetch(url, {
         headers: {

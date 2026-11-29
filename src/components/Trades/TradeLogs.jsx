@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
 import IebImportModal from './IebImportModal';
+import PortfolioListExport from './PortfolioListExport';
 import { motion } from 'framer-motion';
 import styled from 'styled-components';
 import { useNavigate } from 'react-router-dom';
@@ -92,9 +93,15 @@ const TabContent = styled.div`
 
 const HeaderActions = styled.div`
   display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
   justify-content: flex-end;
   margin-top: -60px;
   margin-bottom: 40px;
+  @media (max-width: 768px) {
+    margin-top: 0;
+    margin-bottom: 1.5rem;
+  }
 `;
 
 const ImportButton = styled.button`
@@ -192,6 +199,7 @@ const TradeLogs = () => {
       </PageHeader>
 
       <HeaderActions>
+        <PortfolioListExport key={accountType} trades={openTrades} accountType={accountType} disabled={loading || !!error} />
 
         <input 
           type="file" 

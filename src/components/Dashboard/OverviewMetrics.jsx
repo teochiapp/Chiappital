@@ -16,13 +16,15 @@ const OverviewMetrics = () => {
   
   const [dailyGainUSD, setDailyGainUSD] = useState(0);
   const [dailyMissing, setDailyMissing] = useState(0);
+  const [dailyCovered, setDailyCovered] = useState(0);
   const [dailyGainPercent, setDailyGainPercent] = useState(0);
+  const [dailyMode, setDailyMode] = useState('none'); // 'exact' | 'partial' | 'last_session' | 'none'
   const [loadingDailyGain, setLoadingDailyGain] = useState(true);
 
   // Beta Ponderado State
   const [metricsCache, setMetricsCache] = useState(() => {
     try {
-      const cached = localStorage.getItem('st_risk_metrics_v2');
+      const cached = localStorage.getItem('st_risk_metrics_v3');
       return cached ? JSON.parse(cached) : {};
     } catch { return {}; }
   });
@@ -105,7 +107,7 @@ const OverviewMetrics = () => {
           for (const [sym, metric] of Object.entries(data.metrics || {})) {
             newMetrics[sym] = { ...metric, timestamp: now };
           }
-          localStorage.setItem('st_risk_metrics_v2', JSON.stringify(newMetrics));
+          localStorage.setItem('st_risk_metrics_v3', JSON.stringify(newMetrics));
           return newMetrics;
         });
       }
@@ -144,6 +146,8 @@ const OverviewMetrics = () => {
       setDailyGainUSD(0);
       setDailyGainPercent(0);
       setDailyMissing(0);
+      setDailyCovered(0);
+      setDailyMode('none');
       setLoadingDailyGain(false);
       return;
     }
@@ -156,12 +160,36 @@ const OverviewMetrics = () => {
       
       const daily = dailyPortfolioReturn(openTrades, quotes);
       setDailyMissing(daily.missing);
-      setDailyGainUSD(balance * daily.percent / 100);
-      setDailyGainPercent(daily.percent);
+
+      if (daily.covered > 0 && daily.missing === 0) {
+        setDailyMode('exact');
+        setDailyCovered(daily.covered);
+        setDailyGainPercent(daily.percent);
+        setDailyGainUSD(balance * daily.percent / 100);
+      } else if (daily.covered > 0) {
+        // Estimativo parcial con las posiciones que ya cotizaron hoy
+        setDailyMode('partial');
+        setDailyCovered(daily.covered);
+        setDailyGainPercent(daily.percent);
+        setDailyGainUSD(balance * daily.percent / 100);
+      } else if (daily.lastSessionCovered > 0) {
+        // Fuera de rueda / fin de semana: estimativo del último cierre conocido
+        setDailyMode('last_session');
+        setDailyCovered(daily.lastSessionCovered);
+        setDailyGainPercent(daily.lastSessionPercent);
+        setDailyGainUSD(balance * daily.lastSessionPercent / 100);
+      } else {
+        setDailyMode('none');
+        setDailyCovered(0);
+        setDailyGainPercent(0);
+        setDailyGainUSD(0);
+      }
       setLoadingDailyGain(false);
     } catch (err) {
       console.error('Error fetching daily gain:', err);
       setDailyMissing(100);
+      setDailyCovered(0);
+      setDailyMode('none');
       setDailyGainPercent(0);
       setDailyGainUSD(0);
       setLoadingDailyGain(false);
@@ -219,11 +247,30 @@ const OverviewMetrics = () => {
               <RefreshCw size={14} className={loadingDailyGain ? 'spin' : ''} />
             </button>
           </MetricHeader>
-          <MetricValue className={dailyGainUSD >= 0 ? 'positive' : 'negative'}>
-            {loadingDailyGain ? '...' : dailyMissing ? 'Datos incompletos' : `${dailyGainPercent >= 0 ? '+' : ''}${dailyGainPercent.toFixed(2)}%`}
+          <MetricValue className={dailyMode === 'none' ? '' : dailyGainUSD >= 0 ? 'positive' : 'negative'}>
+            {loadingDailyGain
+              ? '...'
+              : dailyMode === 'none'
+                ? 'Sin datos'
+                : `${dailyMode === 'exact' ? '' : '~'}${dailyGainPercent >= 0 ? '+' : ''}${dailyGainPercent.toFixed(2)}%`}
           </MetricValue>
-          <MetricSub className={dailyGainUSD >= 0 ? 'positive' : 'negative'}>
-            {loadingDailyGain ? '...' : dailyMissing ? 'Datos incompletos' : `${dailyGainUSD >= 0 ? '+' : ''}$${dailyGainUSD.toLocaleString('es-AR', { maximumFractionDigits: 2 })}`}
+          <MetricSub
+            className={dailyMode === 'none' ? '' : dailyGainUSD >= 0 ? 'positive' : 'negative'}
+            title={
+              dailyMode === 'partial'
+                ? `Estimado sobre ${dailyCovered.toFixed(1)}% del patrimonio con cotización de hoy (falta ${dailyMissing.toFixed(1)}%).`
+                : dailyMode === 'last_session'
+                  ? `Sin rueda hoy. Estimado del último cierre sobre ${dailyCovered.toFixed(1)}% del patrimonio.`
+                  : undefined
+            }
+          >
+            {loadingDailyGain
+              ? '...'
+              : dailyMode === 'none'
+                ? 'Sin cotizaciones'
+                : dailyMode === 'last_session'
+                  ? `Últ. cierre: ${dailyGainUSD >= 0 ? '+' : ''}$${dailyGainUSD.toLocaleString('es-AR', { maximumFractionDigits: 0 })}`
+                  : `${dailyGainUSD >= 0 ? '+' : ''}$${dailyGainUSD.toLocaleString('es-AR', { maximumFractionDigits: 2 })}${dailyMode === 'partial' ? ` (est. ${dailyCovered.toFixed(0)}%)` : ''}`}
           </MetricSub>
         </MetricCard>
 
@@ -231,7 +278,7 @@ const OverviewMetrics = () => {
           <MetricHeader>
             <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
               Beta Ponderado
-              <Info size={12} color="#64748b" title="Sensibilidad al mercado ponderada por porcentaje del patrimonio. Los ETFs inversos tienen signo negativo." />
+              <Info size={12} color="#64748b" title="Sensibilidad al mercado ponderada por porcentaje del patrimonio. Los ETFs inversos tienen signo negativo y los bonos usan un beta estimado por tipo (ej. Soberano AR: 0.45, ON: 0.25, Treasury: 0.05)." />
             </span>
             <button onClick={() => fetchRiskMetrics(true)} title="Actualizar Beta" className="refresh-btn">
               <RefreshCw size={14} className={loadingBeta ? 'spin' : ''} />
@@ -240,8 +287,10 @@ const OverviewMetrics = () => {
           <MetricValue style={{ color: getBetaColor(weightedBeta) }}>
             {loadingBeta && Object.keys(metricsCache).length === 0 ? '...' : (risk.betaMissing ? 'Parcial ' : '') + weightedBeta.toFixed(2)}
           </MetricValue>
-          <MetricSub>
-            {risk.betaMissing ? 'Sin beta para ' + risk.betaMissing.toFixed(1) + '% del patrimonio' : getBetaDesc(weightedBeta)}
+          <MetricSub title={risk.betaEstimated > 0 ? `Incluye beta default estimado para ${risk.betaEstimated.toFixed(1)}% del patrimonio en bonos.` : undefined}>
+            {risk.betaMissing
+              ? 'Sin beta para ' + risk.betaMissing.toFixed(1) + '% del patrimonio'
+              : `${getBetaDesc(weightedBeta)}${risk.betaEstimated > 0 ? ' · bonos est.' : ''}`}
           </MetricSub>
         </MetricCard>
 

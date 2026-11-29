@@ -1,10 +1,14 @@
 // services/symbolSearchService.js - Servicio para búsqueda de símbolos
 import { priceConfig, PRICE_PROVIDERS } from '../config/priceConfig';
+import { fetchBonds, getBondSymbols } from './bondsService';
 
 class SymbolSearchService {
   constructor() {
     this.config = priceConfig;
     this.catalog = null;
+    this.bondSymbols = null;
+    this.bondCatalog = [];
+    this.combinedCatalog = null;
 
     console.log('🔍 SymbolSearchService inicializado con:', {
       provider: this.config.provider,
@@ -29,14 +33,27 @@ class SymbolSearchService {
       }));
     }
 
+    const bonds = getBondSymbols();
+    if (bonds !== this.bondSymbols || !this.combinedCatalog) {
+      this.bondSymbols = bonds;
+      this.bondCatalog = bonds.map(item => ({ item, ticker: item.symbol.toLowerCase(),
+        text: [item.symbol, item.name, item.sector, item.type, item.macroCategory, item.settlement].join(' ').toLowerCase() }));
+      const bondTickers = new Set(bonds.map(bond => bond.symbol));
+      this.combinedCatalog = [...this.bondCatalog, ...this.catalog.filter(entry => !bondTickers.has(entry.item.symbol))];
+    }
+    const catalog = this.combinedCatalog;
     const term = query.trim().toLowerCase();
-    const exact = this.catalog.find(entry => entry.ticker === term);
+    const exact = catalog.find(entry => entry.ticker === term || (entry.item.isBond && `${entry.ticker}.ba` === term));
     const matches = exact ? [exact.item] : [];
-    for (const entry of this.catalog) {
+    for (const entry of term ? catalog : this.catalog) {
       if (entry !== exact && entry.text.includes(term)) matches.push(entry.item);
       if (matches.length === 10) break;
     }
     return matches;
+  }
+
+  async ensureBondCatalog() {
+    await fetchBonds();
   }
 
   // Búsqueda en símbolos predefinidos (modo demo)
@@ -1289,6 +1306,7 @@ class SymbolSearchService {
   // Limpiar cache manualmente
   clearCache() {
     this.catalog = null;
+    this.combinedCatalog = null;
   }
 }
 

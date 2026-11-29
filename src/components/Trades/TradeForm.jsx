@@ -357,7 +357,7 @@ const TradeForm = ({ onTradeAdded }) => {
                 onSymbolSelect={handleSymbolSelect}
                 onQuoteUpdate={item => setFormData(prev => prev.symbol === item.symbol
                   ? { ...prev, symbolData: item } : prev)}
-                placeholder="Buscar Apple, Tesla, Bitcoin..."
+                placeholder="Buscar Apple, AL30, GD30, bonos..."
                 initialValue={formData.symbol}
               />
               {formData.symbolData && (
@@ -379,6 +379,12 @@ const TradeForm = ({ onTradeAdded }) => {
                           : 'Hora no disponible'}
                       </SymbolSubtitle>
                     )}
+                    {formData.symbolData.isBond && <SymbolSubtitle>
+                      Precio para el portafolio en USD · CompararFondos · Rueda {formData.symbolData.quote?.quoteDate || 'sin fecha'}.
+                      {formData.symbolData.quote?.conversion && ` Convertido al MEP de referencia: ${formData.symbolData.quote.exchangeRate}.`}
+                      {' '}Usá la misma escala para el precio de entrada. El PnL refleja la variación de precio, sin cupones cobrados.
+                      {formData.symbolData.quote?.stale && ' Cotización desactualizada.'}
+                    </SymbolSubtitle>}
                   </SymbolDetails>
                 </SelectedSymbolInfo>
               )}
@@ -440,7 +446,7 @@ const TradeForm = ({ onTradeAdded }) => {
                 value={formData.entryPrice}
                 onChange={handleInputChange}
                 placeholder="0.00"
-                step="0.01"
+                step={formData.symbolData?.isBond ? 'any' : '0.01'}
                 required
               />
             </FormGroup>

@@ -7,11 +7,14 @@ import { useLabData } from '../../context/LabContext';
 export const REGIONS = [
   { id: 'spy', name: 'USA Large Cap', ticker: 'SPY' },
   { id: 'iwm', name: 'USA Small Cap', ticker: 'IWM' },
-  { id: 'merval', name: 'Argentina', ticker: 'MERVAL' },
+  { id: 'argt', name: 'Argentina', ticker: 'ARGT' },
+  { id: 'vgk', name: 'Europa', ticker: 'VGK' },
   { id: 'ewz', name: 'Brasil', ticker: 'EWZ' },
   { id: 'fxi', name: 'China', ticker: 'FXI' },
-  { id: 'vgk', name: 'Europa', ticker: 'VGK' },
   { id: 'ewj', name: 'Japón', ticker: 'EWJ' },
+  { id: 'ewy', name: 'Corea del Sur', ticker: 'EWY' },
+  { id: 'ewc', name: 'Canadá', ticker: 'EWC' },
+  { id: 'inda', name: 'India', ticker: 'INDA' },
   { id: 'eem', name: 'Emergentes', ticker: 'EEM' },
 ];
 

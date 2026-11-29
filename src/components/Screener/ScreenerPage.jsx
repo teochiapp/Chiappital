@@ -26,6 +26,22 @@ export const getTVSymbol = (symbol) => {
   return symbol;
 };
 
+export const getGoChartingUrl = (symbol) => {
+  if (!symbol) return 'https://gocharting.com/terminal';
+  let sym = String(symbol).trim().toUpperCase();
+  if (sym === 'BTC-USD' || sym === 'BTC') sym = 'BTCUSD';
+  else if (sym === 'ETH-USD' || sym === 'ETH') sym = 'ETHUSD';
+  else if (sym === 'XAUUSD=X') sym = 'XAUUSD';
+  else if (sym === 'XAGUSD=X') sym = 'XAGUSD';
+  else if (sym === 'CL=F') sym = 'USOIL';
+  else if (sym === 'HG=F') sym = 'COPPER';
+  else if (sym === 'NG=F') sym = 'NATGAS';
+  else if (sym.endsWith('=X')) sym = sym.replace('=X', '');
+  else if (sym.endsWith('=F')) sym = sym.replace('=F', '');
+  else sym = sym.replace(/^\^/, '');
+  return `https://gocharting.com/terminal?ticker=${encodeURIComponent(sym)}`;
+};
+
 // ── MAPEOS LAB (constantes de módulo, fuera del componente para evitar re-creación) ─
 const MAP_REGION = {
   'US': 'spy',
@@ -971,12 +987,12 @@ const ScreenerPage = () => {
                           <Td $w="90px" $center>
                             <ActionsWrap>
                               <TVLink
-                                href={`https://es.tradingview.com/chart/iI2KiaxW/?symbol=${getTVSymbol(s.symbol)}`}
+                                href={getGoChartingUrl(s.symbol)}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                title="Ver en TradingView"
+                                title="Ver en GoCharting"
                               >
-                                <SiTradingview size={15} />
+                                <BarChart2 size={15} />
                               </TVLink>
                               <AlertActionBtn
                                 onClick={() => handleOpenBacktest(s.symbol, s.setupState, s.opScore)}
@@ -1252,10 +1268,10 @@ const ScreenerPage = () => {
                         </ScanEmaChip>
                         <ActionsWrap>
                           <ScanTVLink
-                            href={`https://es.tradingview.com/chart/iI2KiaxW/?symbol=${getTVSymbol(s.symbol)}`}
+                            href={getGoChartingUrl(s.symbol)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            title="Ver en TradingView"
+                            title="Ver en GoCharting"
                           >
                             <ChevronRight size={14} />
                           </ScanTVLink>

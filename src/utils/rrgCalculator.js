@@ -114,6 +114,15 @@ export function computeRrgGroup(itemsWithSeries, benchmarkSeries, { trailPoints 
       rawMom: Number(p.rawMom.toFixed(2))
     }));
     const head = trail[trail.length - 1];
+    const closes = Array.isArray(item.series) ? item.series.map(p => p.close).filter(c => c > 0) : [];
+    const lastClose = item.price ?? (closes.length ? closes[closes.length - 1] : null);
+    const ema21Arr = closes.length >= 21 ? computeEMA(closes, 21) : [];
+    const ema200Arr = closes.length >= 200 ? computeEMA(closes, 200) : [];
+    const ema21 = item.ema21 ?? (ema21Arr.length ? Number(ema21Arr[ema21Arr.length - 1].toFixed(2)) : null);
+    const ema200 = item.ema200 ?? (ema200Arr.length ? Number(ema200Arr[ema200Arr.length - 1].toFixed(2)) : null);
+    const ema21Dist = item.ema21Dist ?? (lastClose > 0 && ema21 > 0 ? Number((((lastClose / ema21) - 1) * 100).toFixed(2)) : null);
+    const ema200Dist = item.ema200Dist ?? (lastClose > 0 && ema200 > 0 ? Number((((lastClose / ema200) - 1) * 100).toFixed(2)) : null);
+
     return {
       id: item.id,
       ticker: item.ticker,
@@ -126,6 +135,11 @@ export function computeRrgGroup(itemsWithSeries, benchmarkSeries, { trailPoints 
       dailyPerf: item.dailyPerf,
       weeklyPerf: item.weeklyPerf,
       monthlyPerf: item.monthlyPerf,
+      price: lastClose ? Number(lastClose.toFixed(2)) : null,
+      ema21,
+      ema21Dist,
+      ema200,
+      ema200Dist,
       trail
     };
   });

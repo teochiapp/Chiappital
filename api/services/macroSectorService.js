@@ -11,6 +11,10 @@ const GICS_SECTORS = [
   { id: 'xlk', name: 'Tecnología', ticker: 'XLK' },
   { id: 'igv', name: 'Software', ticker: 'IGV' },
   { id: 'smh', name: 'Semiconductores', ticker: 'SMH' },
+  { id: 'cibr', name: 'Ciberseguridad', ticker: 'CIBR' },
+  { id: 'ncld', name: 'Neoclouds', ticker: 'NCLD' },
+  { id: 'pram', name: 'Memoria y Fotónica', ticker: 'PRAM' },
+  { id: 'mags', name: 'Magnificent Seven', ticker: 'MAGS' },
   { id: 'btc', name: 'Criptomonedas', ticker: 'BTC-USD' },
   { id: 'xly', name: 'Consumo Discrecional', ticker: 'XLY' },
   { id: 'xlc', name: 'Comunicaciones', ticker: 'XLC' },
@@ -27,11 +31,14 @@ const GICS_SECTORS = [
 const REGIONS = [
   { id: 'spy', name: 'USA Large Cap', ticker: 'SPY' },
   { id: 'iwm', name: 'USA Small Cap', ticker: 'IWM' },
-  { id: 'merval', name: 'Argentina', ticker: '^MERV' },
+  { id: 'argt', name: 'Argentina', ticker: 'ARGT' },
+  { id: 'vgk', name: 'Europa', ticker: 'VGK' },
   { id: 'ewz', name: 'Brasil', ticker: 'EWZ' },
   { id: 'fxi', name: 'China', ticker: 'FXI' },
-  { id: 'vgk', name: 'Europa', ticker: 'VGK' },
   { id: 'ewj', name: 'Japón', ticker: 'EWJ' },
+  { id: 'ewy', name: 'Corea del Sur', ticker: 'EWY' },
+  { id: 'ewc', name: 'Canadá', ticker: 'EWC' },
+  { id: 'inda', name: 'India', ticker: 'INDA' },
   { id: 'eem', name: 'Emergentes', ticker: 'EEM' }
 ];
 
@@ -389,6 +396,11 @@ function computeRrgGroup(itemsWithSeries, benchmarkSeries, { trailPoints = 10, s
       dailyPerf: item.dailyPerf,
       weeklyPerf: item.weeklyPerf,
       monthlyPerf: item.monthlyPerf,
+      price: item.price ?? null,
+      ema21: item.ema21 ?? null,
+      ema21Dist: item.ema21Dist ?? null,
+      ema200: item.ema200 ?? null,
+      ema200Dist: item.ema200Dist ?? null,
       trail
     };
   });
@@ -404,7 +416,7 @@ async function fetchSectorData() {
     const chunk = allItems.slice(i, i + BATCH_SIZE);
     const promises = chunk.map(async (item) => {
       try {
-        const chartData = await fetchYahooChart(item.ticker, '6mo', '1d');
+        const chartData = await fetchYahooChart(item.ticker, '2y', '1d');
         const rawCloses = chartData.quotes?.close || [];
         const rawTimestamps = chartData.timestamps || [];
 
@@ -439,8 +451,22 @@ async function fetchSectorData() {
         const monthlyPerf = ((lastClose - monthClose) / monthClose) * 100;
         const sparkline = closes.slice(Math.max(0, len - 21));
 
+        const ema21Arr = computeEMA(closes, 21);
+        const ema200Arr = computeEMA(closes, 200);
+        const ema21Val = ema21Arr[len - 1];
+        const ema200Val = ema200Arr[len - 1];
+        const ema21 = ema21Val > 0 ? Number(ema21Val.toFixed(2)) : null;
+        const ema200 = ema200Val > 0 ? Number(ema200Val.toFixed(2)) : null;
+        const ema21Dist = ema21 > 0 ? Number((((lastClose / ema21) - 1) * 100).toFixed(2)) : null;
+        const ema200Dist = ema200 > 0 ? Number((((lastClose / ema200) - 1) * 100).toFixed(2)) : null;
+
         return {
           ...item,
+          price: Number(lastClose.toFixed(2)),
+          ema21,
+          ema21Dist,
+          ema200,
+          ema200Dist,
           dailyPerf,
           weeklyPerf,
           monthlyPerf,

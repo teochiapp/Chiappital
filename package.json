@@ -39,9 +39,10 @@
     "dev": "vite",
     "build": "vite build",
     "zip:api": "node scripts/create_api_zip.js",
-    "start:prod": "serve -s build",
+    "start:prod": "serve -s public_html",
     "test": "echo \"Error: no test specified\" && exit 1",
     "test:alerts": "node --test api/tests/alertQuotes.test.js api/tests/emaAlerts.test.js api/tests/alertsRoutes.test.js",
+    "test:bonds": "node --test api/tests/bonds.test.js api/tests/bondsPortfolio.test.js",
     "preview": "vite preview"
   },
   "eslintConfig": {

@@ -14,6 +14,8 @@ import AlertsContainer from './containers/AlertsContainer';
 import MacroContainer from './containers/MacroContainer';
 import BacktestingContainer from './containers/BacktestingContainer';
 import SectorialContainer from './containers/SectorialContainer';
+import GeographicContainer from './containers/GeographicContainer';
+import BondsContainer from './containers/BondsContainer';
 
 // Personal Hub
 import PersonalHub from './modules/personal/pages/PersonalHub';
@@ -79,6 +81,7 @@ function App() {
                                 <InvestmentBlockModal />
                             <Routes>
                             <Route path="/login" element={<LoginContainer />} />
+                            <Route path="/bonos" element={<ProtectedRoute><BondsContainer /></ProtectedRoute>} />
                             <Route
                                 path="/select-account"
                                 element={
@@ -156,6 +159,14 @@ function App() {
                                 element={
                                     <ProtectedRoute>
                                         <SectorialContainer />
+                                    </ProtectedRoute>
+                                }
+                            />
+                            <Route
+                                path="/geografico"
+                                element={
+                                    <ProtectedRoute>
+                                        <GeographicContainer />
                                     </ProtectedRoute>
                                 }
                             />

@@ -1,4 +1,5 @@
 import config from '../config/environment';
+import { getBondQuotes } from './bondsService';
 
 const marketUrl = `${config.API_URL}/api/market`;
 const cache = new Map();
@@ -30,8 +31,11 @@ async function readBatch(symbols) {
 
 export async function readInstruments(symbols, maxAge = 60000) {
   const keys = [...new Set(symbols.map(s => s.toUpperCase()))];
+  if (!keys.length) return {};
+  const bonds = await getBondQuotes(keys);
+  const equities = keys.filter(symbol => !bonds[symbol]);
   const now = Date.now();
-  const missing = keys.filter(symbol => {
+  const missing = equities.filter(symbol => {
     if (pending.has(symbol)) return false;
     const cached = cache.get(symbol);
     const ttl = cached?.row?.ema21 ? maxAge : Math.min(maxAge, 60000);
@@ -42,6 +46,6 @@ export async function readInstruments(symbols, maxAge = 60000) {
     const request = readBatch(batch).finally(() => batch.forEach(s => pending.delete(s)));
     batch.forEach(s => pending.set(s, request));
   }
-  await Promise.all(new Set(keys.map(s => pending.get(s)).filter(Boolean)));
-  return Object.fromEntries(keys.map(s => [s, cache.get(s)?.row ?? null]));
+  await Promise.all(new Set(equities.map(s => pending.get(s)).filter(Boolean)));
+  return { ...Object.fromEntries(equities.map(s => [s, cache.get(s)?.row ?? null])), ...bonds };
 }

@@ -38,18 +38,7 @@
 
 'use strict';
 
-let yahooFinance = null;
-try {
-  const yfModule = require('yahoo-finance2');
-  const YahooFinance = yfModule.default || yfModule;
-  if (typeof YahooFinance === 'function') {
-    yahooFinance = new YahooFinance({ validation: { logErrors: false } });
-  } else {
-    yahooFinance = YahooFinance;
-  }
-} catch (e) {
-  console.error('[Backtesting] Aviso: No se pudo instanciar yahoo-finance2:', e.message);
-}
+const { fetchYahooChartDirect } = require('./marketSyncService');
 const { calculateOpScore } = require('./opScoreService');
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
@@ -60,18 +49,6 @@ const WARM_UP_DAYS = 280;             // 200 (SMA200) + 80 de buffer para MACD s
 const WEEKLY_MACD_WARM_UP = 35;      // Semanas: 26 (EMA lenta) + 9 (señal) = 35
 
 // ─── Yahoo Finance wrapper con timeout ────────────────────────────────────────
-function withTimeout(promise, ms, label = 'request') {
-  let timer;
-  return Promise.race([
-    promise,
-    new Promise((_, reject) => {
-      timer = setTimeout(() => reject(new Error(`Timeout after ${ms}ms [${label}]`)), ms);
-    })
-  ]).finally(() => clearTimeout(timer));
-}
-
-// ─── Funciones de indicadores (idénticas a marketSyncService.js) ──────────────
-
 function calculateEMAArray(data, period) {
   if (!data || data.length < period) return new Array(data.length).fill(null);
   const k = 2 / (period + 1);
@@ -190,45 +167,34 @@ async function fetchHistoricalData(ticker, startDate, endDate, benchmarkSymbol =
   const warmupStart = new Date(startDate);
   warmupStart.setDate(warmupStart.getDate() - WARM_UP_DAYS);
   const period1 = warmupStart.toISOString().split('T')[0];
-  const period2 = endDate.toISOString().split('T')[0];
-
-  const chartOptions = { period1, period2: period2, interval: '1d' };
+  // Yahoo treats period2 as exclusive; include the selected final day.
+  const exclusiveEnd = new Date(endDate);
+  exclusiveEnd.setUTCDate(exclusiveEnd.getUTCDate() + 1);
+  const period2 = exclusiveEnd.toISOString().split('T')[0];
+  const chartOptions = { period1, period2, interval: '1d', timeoutMs: 15000 };
 
   const [tickerData, benchmarkData] = await Promise.all([
-    withTimeout(
-      yahooFinance.chart(ticker, chartOptions),
-      30000, `chart ${ticker}`
-    ).catch(async (e) => {
-      // Fallback .BA para tickers argentinos
-      if (!ticker.includes('.') && !ticker.includes('=')) {
-        return withTimeout(
-          yahooFinance.chart(ticker + '.BA', chartOptions),
-          30000, `chart ${ticker}.BA`
-        );
+    fetchYahooChartDirect(ticker, chartOptions).catch(async (error) => {
+      // Only try an Argentine symbol when Yahoo actually reports a missing ticker.
+      if (error.status === 404 && !ticker.includes('.') && !ticker.includes('=')) {
+        return fetchYahooChartDirect(ticker + '.BA', chartOptions);
       }
-      throw e;
+      if (error.status === 429) {
+        throw new Error('Yahoo limitó temporalmente las consultas. Volvé a intentar en unos minutos.');
+      }
+      throw error;
     }),
-    withTimeout(
-      yahooFinance.chart(benchmarkSymbol, chartOptions),
-      30000, `chart ${benchmarkSymbol}`
-    ).catch(() => null) // Si falla SPY, continuamos sin RS
+    fetchYahooChartDirect(benchmarkSymbol, chartOptions).catch(() => null)
   ]);
 
-  if (!tickerData || !tickerData.quotes || tickerData.quotes.length === 0) {
-    throw new Error(`No historical data found for ${ticker}`);
+  if (!tickerData?.quotes?.length) {
+    throw new Error(`No se encontraron datos históricos para ${ticker}`);
   }
-
-  // También intentamos obtener el nombre del ticker
-  let companyName = ticker;
-  try {
-    const quote = await withTimeout(yahooFinance.quote(ticker), 10000, `quote ${ticker}`);
-    if (quote && quote.shortName) companyName = quote.shortName;
-  } catch (_) { /* no crítico */ }
 
   return {
     tickerQuotes: tickerData.quotes,
-    benchmarkQuotes: benchmarkData ? benchmarkData.quotes : [],
-    companyName
+    benchmarkQuotes: benchmarkData?.quotes || [],
+    companyName: tickerData.meta?.shortName || tickerData.meta?.longName || ticker
   };
 }
 

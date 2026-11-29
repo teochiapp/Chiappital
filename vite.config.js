@@ -64,6 +64,6 @@ export default defineConfig({
     }
   },
   build: {
-    outDir: 'build'
+    outDir: 'public_html'
   }
 });

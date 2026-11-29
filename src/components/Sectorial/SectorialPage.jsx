@@ -5,12 +5,16 @@ import DotPlotCard from './DotPlotCard';
 import SectorRotationChart from './SectorRotationChart';
 import { RefreshCw } from 'lucide-react';
 
-const SectorialPage = () => {
+const SectorialPage = ({ mode = 'sectorial' }) => {
   const { data, loading, error, refetch } = useSectorialData();
-  const [activeTab, setActiveTab] = useState('sectores'); // 'sectores' | 'paises'
-  
-  const currentData = activeTab === 'sectores' ? data.sectors : data.regions;
-  const currentRrg = activeTab === 'sectores' ? (data.rrg?.sectors || []) : (data.rrg?.regions || []);
+  const isGeographic = mode === 'geografico';
+
+  const currentData = isGeographic
+    ? (data.regions || []).filter(r => r.ticker !== 'SPY')
+    : (data.sectors || []);
+  const currentRrg = isGeographic
+    ? (data.rrg?.regions || []).filter(r => r.ticker !== 'SPY')
+    : (data.rrg?.sectors || []);
 
   // Ordenar de mayor a menor rendimiento para cada temporalidad
   const getSortedData = (dataArray, key) => {
@@ -30,18 +34,14 @@ const SectorialPage = () => {
       <PageContainer>
       <Header>
         <HeaderLeft>
-          <Title>Análisis Sectorial</Title>
-          <Subtitle>Datos actualizados en tiempo real o al último cierre.</Subtitle>
+          <Title>{isGeographic ? 'Análisis Geográfico' : 'Análisis Sectorial'}</Title>
+          <Subtitle>
+            {isGeographic
+              ? 'Índices internacionales y ajenos al SPY comparados en rotación relativa y rendimiento.'
+              : 'Rotación relativa vs SPY y rendimiento actualizado de sectores y subsectores.'}
+          </Subtitle>
         </HeaderLeft>
         <HeaderControls>
-          <TabsContainer>
-            <Tab $active={activeTab === 'sectores'} onClick={() => setActiveTab('sectores')}>
-              Sectores
-            </Tab>
-            <Tab $active={activeTab === 'paises'} onClick={() => setActiveTab('paises')}>
-              Países y Regiones
-            </Tab>
-          </TabsContainer>
           <RefreshButton onClick={refetch} disabled={loading}>
             <RefreshCw size={16} className={loading ? 'spin' : ''} />
             {loading ? 'Cargando...' : 'Cargar / Actualizar'}
@@ -54,7 +54,7 @@ const SectorialPage = () => {
       <SectorRotationChart
         items={currentRrg}
         loading={loading}
-        activeTab={activeTab}
+        activeTab={isGeographic ? 'paises' : 'sectores'}
       />
 
       <Grid>
