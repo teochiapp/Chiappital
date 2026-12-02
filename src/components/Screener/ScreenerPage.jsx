@@ -13,6 +13,8 @@ import CreateAlertModal from '../Alerts/CreateAlertModal';
 import { colors } from '../../styles/colors';
 import { useLabData } from '../../context/LabContext';
 import ETFComponentsModal from './ETFComponentsModal';
+import { useSectorialData } from '../../hooks/useSectorialData';
+import { calculateOpScoreV2 } from '../../utils/opScoreV2.mjs';
 
 export const getTVSymbol = (symbol) => {
   if (!symbol) return '';
@@ -137,7 +139,12 @@ export const RegionFlag = ({ code, showName = true }) => {
 const ScreenerPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [stockData, setStockData] = useState([]);
+  const [snapshotRows, setStockData] = useState([]);
+  const sectorial = useSectorialData();
+  const stockData = useMemo(() => snapshotRows.map(stock => {
+    const comparison = calculateOpScoreV2(stock, sectorial.data.rrg.sectors);
+    return { ...stock, comparison, opScoreV2: comparison?.score ?? null };
+  }), [snapshotRows, sectorial.data]);
   const [lastUpdate, setLastUpdate] = useState(null);
   const [sortKey, setSortKey] = useState('symbol');
   const [sortDir, setSortDir] = useState('asc');
@@ -186,7 +193,7 @@ const ScreenerPage = () => {
   const [opScoreModalData, setOpScoreModalData] = useState(null);
 
   const handleOpenOpScore = (stock) => {
-    if (!stock.opScoreConclusions || stock.opScoreConclusions.length === 0) return;
+    if (!stock.comparison && !stock.opScoreConclusions?.length) return;
     setOpScoreModalData(stock);
     setShowOpScoreModal(true);
   };
@@ -304,6 +311,8 @@ const ScreenerPage = () => {
           setupVerdict: quoteData?.setupVerdict ?? null,
           setupFactors: quoteData?.setupFactors ?? null,
           opScore: quoteData?.opScore ?? null,
+          daysToEarnings: quoteData?.daysToEarnings ?? null,
+          marketRegime: quoteData?.marketRegime ?? null,
           opScoreConclusions: quoteData?.opScoreConclusions ?? null,
           status: quoteData?.status || 'ERROR'
         };
@@ -322,7 +331,7 @@ const ScreenerPage = () => {
   useEffect(() => { fetchScreenerData(); }, [fetchScreenerData]);
 
 
-  const handleRefresh = fetchScreenerData;
+  const handleRefresh = () => Promise.all([fetchScreenerData(), sectorial.refetch()]);
 
   // ── Ejecutar Scan Rápido ─────────────────────────────────────────────────────
   const runQuickScan = useCallback(() => {
@@ -626,7 +635,7 @@ const ScreenerPage = () => {
     else {
       setSortKey(key);
       const defaultDesc = ['price', 'changePercent', 'emaDistance', 'weeklyRsi', 'weeklyMacd', 'rsValue', 'opScore', 'drawdown52w'];
-      setSortDir(defaultDesc.includes(key) ? 'desc' : 'asc');
+      setSortDir(defaultDesc.includes(key) || key === 'opScoreV2' ? 'desc' : 'asc');
     }
   };
 
@@ -792,6 +801,9 @@ const ScreenerPage = () => {
                         <Th $w="90px" $sort $center onClick={() => handleSort('opScore')}>
                           OP Score <SortIcon col="opScore" />
                         </Th>
+                        {groupMode === 'opScore' && <Th $w="90px" $sort $center onClick={() => handleSort('opScoreV2')}>
+                          V2 · prueba <SortIcon col="opScoreV2" />
+                        </Th>}
                         <Th $w="90px" $center>Acciones</Th>
                       </tr>
                     </thead>
@@ -984,6 +996,13 @@ const ScreenerPage = () => {
                               </OpScoreCircle>
                             )}
                           </Td>
+                          {groupMode === 'opScore' && <Td $w="90px" $center>
+                            {s.comparison ? <button type="button" onClick={() => handleOpenOpScore(s)}
+                              aria-label={`Ver OP Score V2 de ${s.symbol}`}
+                              style={{ color: '#c4b5fd', background: '#221d39', border: '1px solid #554579', borderRadius: 8, padding: '5px 10px', cursor: 'pointer' }}>
+                              {s.opScoreV2}
+                            </button> : '—'}
+                          </Td>}
                           <Td $w="90px" $center>
                             <ActionsWrap>
                               <TVLink
@@ -1329,10 +1348,20 @@ const ScreenerPage = () => {
                 </OpScoreCircle>
                 <div>
                   <div style={{ fontSize: '1.1rem', fontWeight: '600', color: '#f8fafc' }}>{opScoreModalData.name}</div>
-                  <div style={{ fontSize: '0.9rem', color: '#94a3b8' }}>Análisis Estructural Completo</div>
+                  <div style={{ fontSize: '0.9rem', color: '#94a3b8' }}>OP Score actual</div>
                 </div>
               </div>
 
+              {opScoreModalData.comparison && <section style={{ padding: 16, borderRadius: 8, background: '#211d32', marginBottom: 16 }}>
+                <strong>V2 · prueba &nbsp; {opScoreModalData.opScoreV2}/100</strong>
+                {opScoreModalData.comparison.reversal && <p>{opScoreModalData.comparison.reversal}</p>}
+                <p>{opScoreModalData.comparison.sector}</p>
+                <dl style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 4 }}>
+                  {Object.entries(opScoreModalData.comparison.components).map(([label, value]) =>
+                    <React.Fragment key={label}><dt>{label}</dt><dd>{value > 0 ? '+' : ''}{value}</dd></React.Fragment>)}
+                </dl>
+                {opScoreModalData.comparison.limits.map(([cap, reason]) => <div key={reason}>{reason} · máximo {cap}</div>)}
+              </section>}
               {(() => {
                 const allConc = opScoreModalData.opScoreConclusions || [];
                 const regularConc = allConc.filter(c => !c.startsWith('__DEBUG__'));

@@ -42,7 +42,7 @@ export const useStrapiTrades = () => {
       setError(null);
 
       console.log(`🔄 Cargando trades desde API (cartera: ${accountType})...`);
-      const tradesData = await apiService.getTrades(accountType);
+      const tradesData = await apiService.getTrades(accountType, { force });
       const statsData = await apiService.getTradeStats(accountType);
 
       const open = tradesData.filter(t => t.status === 'open');
@@ -110,7 +110,8 @@ export const useStrapiTrades = () => {
   // Carga inicial y cuando cambia la cuenta
   useEffect(() => {
     console.log(`🚀 Carga inicial de trades para cuenta: ${accountType}`);
-    loadTrades(true);
+    lastFetchRef.current = 0;
+    loadTrades(false);
   }, [accountType]); // Dependencia clave para recargar al cambiar de cuenta
 
   // Polling opcional (desactivado por defecto)

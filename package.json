@@ -43,6 +43,7 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "test:alerts": "node --test api/tests/alertQuotes.test.js api/tests/emaAlerts.test.js api/tests/alertsRoutes.test.js",
     "test:bonds": "node --test api/tests/bonds.test.js api/tests/bondsPortfolio.test.js",
+    "test:fundamentals": "node --test api/tests/fundamentals.test.js",
     "preview": "vite preview"
   },
   "eslintConfig": {

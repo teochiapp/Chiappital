@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import styled, { keyframes } from 'styled-components';
 import {
   Flame, Target, CheckCircle2, Circle, TrendingUp, BookOpen,
-  Dumbbell, Globe, Calendar, ArrowRight, Leaf, Sparkles, Clock, Brain, Shield, BrainCircuit
+  Dumbbell, Globe, Calendar, ArrowRight, Leaf, Sparkles, Clock, Brain, Shield, BrainCircuit, Guitar
 } from 'lucide-react';
 import { usePersonalHub } from '../../../context/PersonalHubContext';
 import { colors } from '../../../styles/colors';
@@ -289,6 +289,18 @@ const PersonalHub = () => {
           <ModuleIcon color="#8FAF35"><Leaf size={28} /></ModuleIcon>
           <ModuleName>Recetario Mediterráneo</ModuleName>
           <ModuleDesc>Tus recetas, lista de compras y estadísticas</ModuleDesc>
+          <ModuleArrow><ArrowRight size={16} /></ModuleArrow>
+        </ModuleCard>
+        <ModuleCard
+          onClick={() => navigate('/personal/repertorio')}
+          style={{
+            borderColor: 'rgba(245, 158, 11, 0.38)',
+            background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.14) 0%, rgba(15, 23, 42, 0.85) 100%)'
+          }}
+        >
+          <ModuleIcon color="#f59e0b"><Guitar size={28} /></ModuleIcon>
+          <ModuleName>Repertorio</ModuleName>
+          <ModuleDesc>Tus canciones por categoría (Español, Inglés, Fingerstyle), capo y notas</ModuleDesc>
           <ModuleArrow><ArrowRight size={16} /></ModuleArrow>
         </ModuleCard>
       </ModuleGrid>

@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import styled from 'styled-components';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { LayoutDashboard, BookOpen, LogOut, Wallet, Users, ArrowLeftRight, GraduationCap, FlaskConical, Search, BellRing, Menu, X, Globe, History, PieChart, Palmtree, Compass, ChevronDown, Landmark } from 'lucide-react';
+import { LayoutDashboard, BookOpen, LogOut, Wallet, Users, ArrowLeftRight, GraduationCap, FlaskConical, Search, BellRing, Menu, X, Globe, History, PieChart, Palmtree, Compass, ChevronDown, Landmark, BarChart3 } from 'lucide-react';
 import { useAccount } from '../../context/AccountContext';
 import { useStrapiAuth } from '../../hooks/useApiTrades';
 import { toggleInvestmentLockState } from '../../config/investmentLock';
@@ -155,6 +155,13 @@ const Header = () => {
           >
             <Globe size={18} />
             Macro
+          </NavItem>
+          <NavItem
+            $active={location.pathname === '/fundamentales'}
+            onClick={() => { navigate('/fundamentales'); setIsMobileMenuOpen(false); }}
+          >
+            <BarChart3 size={18} />
+            Fundamentales
           </NavItem>
           <NavItem
             $active={location.pathname.startsWith('/backtesting')}
@@ -361,6 +368,7 @@ const AccountBadge = styled.div`
 
 const HeaderNav = styled.nav`
   display: flex;
+  flex-wrap: wrap;
   gap: 0.75rem;
   justify-content: center;
   align-items: center;
@@ -377,6 +385,7 @@ const HeaderNav = styled.nav`
     left: 0;
     right: 0;
     flex-direction: column;
+    flex-wrap: nowrap;
     align-items: stretch;
     gap: 0.25rem;
     background-color: #162032;

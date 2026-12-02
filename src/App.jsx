@@ -12,6 +12,7 @@ import LabContainer from './containers/LabContainer';
 import ScreenerContainer from './containers/ScreenerContainer';
 import AlertsContainer from './containers/AlertsContainer';
 import MacroContainer from './containers/MacroContainer';
+import FundamentalsContainer from './containers/FundamentalsContainer';
 import BacktestingContainer from './containers/BacktestingContainer';
 import SectorialContainer from './containers/SectorialContainer';
 import GeographicContainer from './containers/GeographicContainer';
@@ -28,6 +29,7 @@ import FocusSessionsPage from './modules/personal/pages/FocusSessionsPage';
 import MentalModelsPage from './modules/personal/pages/MentalModelsPage';
 import CybersecurityPage from './modules/personal/pages/CybersecurityPage';
 import MealPlannerPage from './modules/personal/pages/MealPlannerPage';
+import RepertoirePage from './modules/personal/pages/RepertoirePage';
 import { PersonalHubProvider } from './context/PersonalHubContext';
 
 // Mediterranean Hub
@@ -146,6 +148,7 @@ function App() {
                                     </ProtectedRoute>
                                 }
                             />
+                            <Route path="/fundamentales" element={<ProtectedRoute><FundamentalsContainer /></ProtectedRoute>} />
                             <Route
                                 path="/backtesting"
                                 element={
@@ -203,6 +206,7 @@ function App() {
                                 <Route path="mental-models" element={<MentalModelsPage />} />
                                 <Route path="cybersecurity" element={<CybersecurityPage />} />
                                 <Route path="meal-planner" element={<MealPlannerPage />} />
+                                <Route path="repertorio" element={<RepertoirePage />} />
 
                                 {/* ─── Subrutas de Recetario Mediterráneo ─── */}
                                 <Route path="mediterranean" element={<MediterraneanPage />} />

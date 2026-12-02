@@ -1,6 +1,7 @@
 const { getPool } = require('../database/db');
 const logger = require('../utils/logger');
 const opScoreService = require('./opScoreService');
+const { reversalSignal } = require('./reversalSignal');
 require('dotenv').config();
 
 const YAHOO_USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
@@ -1432,6 +1433,7 @@ async function calculateDailySetup(symbol) {
     }
   }
 
+  factors.reversalSignal = reversalSignal(closes, ema21Array, sma30Array, factors);
   let reversalEarly = false;
   let reversalConfirmed = false;
 

@@ -810,6 +810,14 @@ async function initializeDatabase() {
     }
   }
 
+  for (const definition of ['next_earnings_date DATE', 'earnings_updated_at DATETIME']) {
+    try {
+      await db.execute(`ALTER TABLE tracked_symbols ADD COLUMN ${definition} DEFAULT NULL`);
+    } catch (error) {
+      if (error.code !== 'ER_DUP_FIELDNAME') throw error;
+    }
+  }
+
   // Migración: Agregar columna index_symbol a tracked_symbols
   try {
     await db.execute(`
@@ -1087,6 +1095,41 @@ async function initializeDatabase() {
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
       FOREIGN KEY (note_id) REFERENCES knowledge_notes(id) ON DELETE CASCADE,
       INDEX idx_version_note (note_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  `);
+
+  // Repertorio de Guitarra — Categorías
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS repertoire_categories (
+      id         INT AUTO_INCREMENT PRIMARY KEY,
+      user_id    INT NOT NULL,
+      name       VARCHAR(100) NOT NULL,
+      color      VARCHAR(24) DEFAULT '#f59e0b',
+      sort_order INT DEFAULT 0,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+      UNIQUE KEY uniq_repertoire_user_cat (user_id, name),
+      INDEX idx_repertoire_cat_user (user_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  `);
+
+  // Repertorio de Guitarra — Canciones
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS repertoire_songs (
+      id          INT AUTO_INCREMENT PRIMARY KEY,
+      user_id     INT NOT NULL,
+      category_id INT NOT NULL,
+      title       VARCHAR(255) NOT NULL,
+      artist      VARCHAR(255) DEFAULT NULL,
+      tuning      VARCHAR(60) DEFAULT 'Estándar',
+      capo        VARCHAR(30) DEFAULT NULL,
+      status      ENUM('ready', 'practicing', 'wishlist') DEFAULT 'ready',
+      tab_url     VARCHAR(500) DEFAULT NULL,
+      notes       TEXT DEFAULT NULL,
+      created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+      FOREIGN KEY (category_id) REFERENCES repertoire_categories(id) ON DELETE CASCADE,
+      INDEX idx_repertoire_song_user (user_id, category_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
   `);
 

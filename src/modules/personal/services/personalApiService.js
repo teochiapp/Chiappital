@@ -118,6 +118,14 @@ const personalApiService = {
   updatePortfolioPlan: (id, data) => request('PUT', `/portfolio-plans/${id}`, data),
   deletePortfolioPlan: (id) => request('DELETE', `/portfolio-plans/${id}`),
   addPortfolioPlanItem: (planId, data) => request('POST', `/portfolio-plans/${planId}/items`, data),
+
+  // ─── Repertorio de Guitarra ────────────────────────────────────────────────
+  getRepertoire: () => request('GET', '/repertoire'),
+  createRepertoireCategory: (data) => request('POST', '/repertoire/categories', data),
+  deleteRepertoireCategory: (id) => request('DELETE', `/repertoire/categories/${id}`),
+  createRepertoireSong: (data) => request('POST', '/repertoire/songs', data),
+  updateRepertoireSong: (id, data) => request('PUT', `/repertoire/songs/${id}`, data),
+  deleteRepertoireSong: (id) => request('DELETE', `/repertoire/songs/${id}`),
   updatePortfolioPlanItem: (planId, itemId, data) => request('PUT', `/portfolio-plans/${planId}/items/${itemId}`, data),
   togglePortfolioPlanItem: (planId, itemId) => request('PATCH', `/portfolio-plans/${planId}/items/${itemId}/toggle`),
   deletePortfolioPlanItem: (planId, itemId) => request('DELETE', `/portfolio-plans/${planId}/items/${itemId}`),

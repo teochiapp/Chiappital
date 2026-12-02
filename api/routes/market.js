@@ -83,7 +83,8 @@ router.get('/snapshot', async (req, res) => {
              ms.macd_weekly, ms.macd_signal, ms.macd_hist, ms.macd_prev_weekly, ms.macd_prev_signal, ms.macd_prev_hist,
              ms.drawdown_52w, ms.rs_value, ms.rs_previous, ms.rs_state, ms.rs_updated_at,
              ms.setup_state, ms.setup_verdict, ms.setup_factors, ms.op_score, ms.op_score_conclusions, ms.source, ms.updated_at, ms.status,
-             ts.name, ts.market, ts.exchange
+             ts.name, ts.market, ts.exchange, ms.market_regime,
+             DATEDIFF(ts.next_earnings_date, CURDATE()) AS days_to_earnings
       FROM market_snapshot ms
       LEFT JOIN tracked_symbols ts ON ms.symbol = ts.symbol
     `);
@@ -113,6 +114,8 @@ router.get('/snapshot', async (req, res) => {
         rsValue: row.rs_value !== null ? parseFloat(row.rs_value) : null,
         rsPrevious: row.rs_previous !== null ? parseFloat(row.rs_previous) : null,
         rsState: row.rs_state,
+        marketRegime: row.market_regime,
+        daysToEarnings: row.days_to_earnings,
         rsUpdatedAt: row.rs_updated_at,
         setupState: row.setup_state,
         setupVerdict: row.setup_verdict,

@@ -1,10 +1,12 @@
 // services/apiService.js - Servicio para conectar con el backend Express
 import config from '../config/environment';
+import { createTradesCache } from './tradesCache.mjs';
 
 class ApiService {
   constructor() {
     this.baseURL = `${config.API_URL}/api`;
     this.token = null;
+    this.tradesCache = createTradesCache({ request: account => this.fetchTrades(account) });
     this.initializeToken();
   }
 
@@ -36,6 +38,7 @@ class ApiService {
 
   // Guardar token en localStorage
   setToken(token) {
+    this.tradesCache.clear();
     this.token = token;
     localStorage.setItem('st_token', token);
     // Expiración: 7 días
@@ -46,6 +49,7 @@ class ApiService {
 
   // Limpiar token y datos de sesión
   clearToken() {
+    this.tradesCache.clear();
     this.token = null;
     localStorage.removeItem('st_token');
     localStorage.removeItem('st_token_expiry');
@@ -130,8 +134,18 @@ class ApiService {
 
   // ─── CRUD de Trades ─────────────────────────────────────────────────────────
 
-  async getTrades(accountType = 'propia') {
+  getCachedTrades(accountType = 'propia') {
+    return this.token ? this.tradesCache.peek(accountType) : undefined;
+  }
+
+  async getTrades(accountType = 'propia', options = {}) {
     if (!this.token) throw new Error('Usuario no autenticado. Por favor inicia sesión.');
+    return this.tradesCache.load(accountType, options);
+  }
+
+  async fetchTrades(accountType = 'propia') {
+    if (!this.token) throw new Error('Usuario no autenticado. Por favor inicia sesión.');
+    const sessionToken = this.token;
 
     const response = await fetch(`${this.baseURL}/trades?account_type=${accountType}`, {
       headers: this.getHeaders(),
@@ -147,6 +161,7 @@ class ApiService {
     }
 
     const data = await response.json();
+    if (sessionToken !== this.token) throw new Error('La sesión cambió durante la consulta de cartera.');
     return data.data || [];
   }
 
@@ -156,6 +171,7 @@ class ApiService {
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error?.message || 'No se pudo importar la cartera.');
+    this.tradesCache.clear();
     return result;
   }
 
@@ -176,6 +192,7 @@ class ApiService {
     }
 
     const data = await response.json();
+    this.tradesCache.clear();
     return data.data;
   }
 
@@ -198,6 +215,7 @@ class ApiService {
     }
 
     const data = await response.json();
+    this.tradesCache.clear();
     return data.data;
   }
 
@@ -213,6 +231,7 @@ class ApiService {
       throw new Error(`Error al eliminar trade: ${response.status}`);
     }
 
+    this.tradesCache.clear();
     return true;
   }
 

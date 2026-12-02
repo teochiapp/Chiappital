@@ -1628,5 +1628,187 @@ router.delete('/portfolio-plans/:id/items/:itemId', async (req, res) => {
   }
 });
 
+// ─── Repertorio de Guitarra ───────────────────────────────────────────────────
+
+const DEFAULT_REPERTOIRE_CATEGORIES = [
+  { name: 'Español', color: '#f59e0b', sort_order: 1 },
+  { name: 'Inglés', color: '#38bdf8', sort_order: 2 },
+  { name: 'Fingerstyle', color: '#a78bfa', sort_order: 3 },
+];
+
+// GET /api/personal/repertoire
+router.get('/repertoire', async (req, res) => {
+  try {
+    const db = getPool();
+    const userId = req.user.id;
+    let [categories] = await db.execute(
+      'SELECT * FROM repertoire_categories WHERE user_id = ? ORDER BY sort_order ASC, id ASC',
+      [userId]
+    );
+
+    if (categories.length === 0) {
+      for (const cat of DEFAULT_REPERTOIRE_CATEGORIES) {
+        await db.execute(
+          'INSERT IGNORE INTO repertoire_categories (user_id, name, color, sort_order) VALUES (?, ?, ?, ?)',
+          [userId, cat.name, cat.color, cat.sort_order]
+        );
+      }
+      [categories] = await db.execute(
+        'SELECT * FROM repertoire_categories WHERE user_id = ? ORDER BY sort_order ASC, id ASC',
+        [userId]
+      );
+    }
+
+    const [songs] = await db.execute(
+      'SELECT * FROM repertoire_songs WHERE user_id = ? ORDER BY FIELD(status, "ready", "practicing", "wishlist"), title ASC',
+      [userId]
+    );
+
+    res.json({ categories, songs });
+  } catch (error) {
+    console.error('Error obteniendo repertorio:', error);
+    res.status(500).json({ error: { message: 'Error interno del servidor.' } });
+  }
+});
+
+// POST /api/personal/repertoire/categories
+router.post('/repertoire/categories', async (req, res) => {
+  try {
+    const db = getPool();
+    const userId = req.user.id;
+    const name = String(req.body.name || '').trim();
+    const color = String(req.body.color || '#f59e0b').trim();
+    if (!name) return res.status(400).json({ error: { message: 'El nombre de la categoría es requerido.' } });
+
+    const [maxOrder] = await db.execute(
+      'SELECT COALESCE(MAX(sort_order), 0) AS max_order FROM repertoire_categories WHERE user_id = ?',
+      [userId]
+    );
+    const nextOrder = (maxOrder[0]?.max_order || 0) + 1;
+
+    const [result] = await db.execute(
+      'INSERT INTO repertoire_categories (user_id, name, color, sort_order) VALUES (?, ?, ?, ?)',
+      [userId, name, color, nextOrder]
+    );
+    const [rows] = await db.execute('SELECT * FROM repertoire_categories WHERE id = ?', [result.insertId]);
+    res.status(201).json({ category: rows[0] });
+  } catch (error) {
+    if (error.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ error: { message: 'Ya existe una categoría con ese nombre.' } });
+    }
+    console.error('Error creando categoría de repertorio:', error);
+    res.status(500).json({ error: { message: 'Error interno del servidor.' } });
+  }
+});
+
+// DELETE /api/personal/repertoire/categories/:id
+router.delete('/repertoire/categories/:id', async (req, res) => {
+  try {
+    const db = getPool();
+    await db.execute(
+      'DELETE FROM repertoire_categories WHERE id = ? AND user_id = ?',
+      [req.params.id, req.user.id]
+    );
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Error eliminando categoría de repertorio:', error);
+    res.status(500).json({ error: { message: 'Error interno del servidor.' } });
+  }
+});
+
+// POST /api/personal/repertoire/songs
+router.post('/repertoire/songs', async (req, res) => {
+  try {
+    const db = getPool();
+    const userId = req.user.id;
+    const { category_id, title, artist, tuning, capo, status, tab_url, notes } = req.body;
+    const cleanTitle = String(title || '').trim();
+    if (!cleanTitle || !category_id) {
+      return res.status(400).json({ error: { message: 'Título y categoría son requeridos.' } });
+    }
+
+    const [catCheck] = await db.execute(
+      'SELECT id FROM repertoire_categories WHERE id = ? AND user_id = ?',
+      [category_id, userId]
+    );
+    if (!catCheck.length) {
+      return res.status(404).json({ error: { message: 'Categoría no encontrada.' } });
+    }
+
+    const validStatus = ['ready', 'practicing', 'wishlist'].includes(status) ? status : 'ready';
+    const [result] = await db.execute(
+      `INSERT INTO repertoire_songs (user_id, category_id, title, artist, tuning, capo, status, tab_url, notes)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        userId,
+        category_id,
+        cleanTitle,
+        artist ? String(artist).trim() : null,
+        tuning ? String(tuning).trim() : 'Estándar',
+        capo ? String(capo).trim() : null,
+        validStatus,
+        tab_url ? String(tab_url).trim() : null,
+        notes ? String(notes).trim() : null
+      ]
+    );
+    const [rows] = await db.execute('SELECT * FROM repertoire_songs WHERE id = ?', [result.insertId]);
+    res.status(201).json({ song: rows[0] });
+  } catch (error) {
+    console.error('Error creando canción en repertorio:', error);
+    res.status(500).json({ error: { message: 'Error interno del servidor.' } });
+  }
+});
+
+// PUT /api/personal/repertoire/songs/:id
+router.put('/repertoire/songs/:id', async (req, res) => {
+  try {
+    const db = getPool();
+    const userId = req.user.id;
+    const { category_id, title, artist, tuning, capo, status, tab_url, notes } = req.body;
+
+    const [existing] = await db.execute(
+      'SELECT * FROM repertoire_songs WHERE id = ? AND user_id = ?',
+      [req.params.id, userId]
+    );
+    if (!existing.length) {
+      return res.status(404).json({ error: { message: 'Canción no encontrada.' } });
+    }
+
+    const cur = existing[0];
+    const nextCategory = category_id ?? cur.category_id;
+    const nextTitle = title !== undefined ? String(title).trim() : cur.title;
+    const nextArtist = artist !== undefined ? (String(artist).trim() || null) : cur.artist;
+    const nextTuning = tuning !== undefined ? (String(tuning).trim() || 'Estándar') : cur.tuning;
+    const nextCapo = capo !== undefined ? (String(capo).trim() || null) : cur.capo;
+    const nextStatus = ['ready', 'practicing', 'wishlist'].includes(status) ? status : cur.status;
+    const nextTabUrl = tab_url !== undefined ? (String(tab_url).trim() || null) : cur.tab_url;
+    const nextNotes = notes !== undefined ? (String(notes).trim() || null) : cur.notes;
+
+    await db.execute(
+      `UPDATE repertoire_songs
+       SET category_id = ?, title = ?, artist = ?, tuning = ?, capo = ?, status = ?, tab_url = ?, notes = ?
+       WHERE id = ? AND user_id = ?`,
+      [nextCategory, nextTitle, nextArtist, nextTuning, nextCapo, nextStatus, nextTabUrl, nextNotes, req.params.id, userId]
+    );
+    const [rows] = await db.execute('SELECT * FROM repertoire_songs WHERE id = ? AND user_id = ?', [req.params.id, userId]);
+    res.json({ song: rows[0] });
+  } catch (error) {
+    console.error('Error actualizando canción de repertorio:', error);
+    res.status(500).json({ error: { message: 'Error interno del servidor.' } });
+  }
+});
+
+// DELETE /api/personal/repertoire/songs/:id
+router.delete('/repertoire/songs/:id', async (req, res) => {
+  try {
+    const db = getPool();
+    await db.execute('DELETE FROM repertoire_songs WHERE id = ? AND user_id = ?', [req.params.id, req.user.id]);
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Error eliminando canción de repertorio:', error);
+    res.status(500).json({ error: { message: 'Error interno del servidor.' } });
+  }
+});
+
 module.exports = router;
 

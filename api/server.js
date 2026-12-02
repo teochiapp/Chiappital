@@ -139,6 +139,7 @@ app.use('/api/alerts', alertsRouter);
 
 // Market Data
 app.use('/api/market', marketRouter);
+app.use('/api/fundamentals', require('./routes/fundamentals'));
 
 // Backtesting
 app.use('/api/backtesting', backtestingRouter);
