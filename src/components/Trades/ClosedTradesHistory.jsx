@@ -21,95 +21,106 @@ import {
 } from 'lucide-react';
 import { getStrategyDisplayName } from './TradeForm';
 import EditTradeModal from './EditTradeModal';
+import TickerLogo from './TickerLogo';
 import { colors, componentColors, getTradingColor, withOpacity } from '../../styles/colors';
 
 const HistoryContainer = styled.div`
-  background: #1e293b;
-  border-radius: 12px;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+  background: rgba(30, 41, 59, 0.72);
+  backdrop-filter: blur(12px);
+  border-radius: 16px;
+  box-shadow: 0 18px 40px -16px rgba(2, 6, 23, 0.65);
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(148, 163, 184, 0.14);
 `;
 
 const HistoryHeader = styled.div`
-  padding: 2rem;
-  padding-bottom: 0;
+  padding: 1.65rem 1.75rem 0;
 `;
 
 const HistoryTitle = styled.h2`
-  font-size: 1.8rem;
-  font-weight: 600;
+  font-size: 1.55rem;
+  font-weight: 700;
   font-family: 'Unbounded', sans-serif;
   color: white;
-  margin: 0 0 0.5rem 0;
+  margin: 0 0 0.4rem 0;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.6rem;
 `;
 
 const HistorySubtitle = styled.p`
-  font-size: 1rem;
+  font-size: 0.9rem;
   font-family: 'Unbounded', sans-serif;
-  margin: 0 0 1.5rem 0;
+  margin: 0 0 1.25rem 0;
   color: #94a3b8;
 `;
 
 const FiltersContainer = styled.div`
-  padding: 1rem 1.5rem;
-  background: rgba(255, 255, 255, 0.02);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  padding: 0.9rem 1.75rem;
+  background: rgba(15, 23, 42, 0.45);
+  border-top: 1px solid rgba(148, 163, 184, 0.09);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.09);
   display: flex;
-  gap: 1rem;
+  gap: 0.75rem;
   flex-wrap: wrap;
 `;
 
 const FilterInput = styled.input`
-  padding: 0.5rem;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 0.5rem 0.75rem;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(148, 163, 184, 0.16);
   color: white;
-  border-radius: 6px;
-  font-size: 0.9rem;
+  border-radius: 9px;
+  font-size: 0.82rem;
   font-family: 'Unbounded', sans-serif;
   min-width: 150px;
+  transition: border-color 0.2s ease, background 0.2s ease;
 
   &:focus {
     outline: none;
-    border-color: #3498db;
+    border-color: #38bdf8;
+    background: rgba(56, 189, 248, 0.06);
   }
 `;
 
 const FilterSelect = styled.select`
-  padding: 0.5rem;
-  background: #1e293b;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 0.5rem 0.75rem;
+  background: #0f172a;
+  border: 1px solid rgba(148, 163, 184, 0.16);
   color: white;
-  border-radius: 6px;
-  font-size: 0.9rem;
+  border-radius: 9px;
+  font-size: 0.82rem;
   font-family: 'Unbounded', sans-serif;
 
   &:focus {
     outline: none;
-    border-color: #3498db;
+    border-color: #38bdf8;
   }
 `;
 
 const TradesList = styled.div`
-  max-height: 400px;
+  max-height: 620px;
   overflow-y: auto;
+  padding: 0.75rem 1.25rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
 `;
 
 const TradeItem = styled(motion.div)`
-  padding: 1rem 1.5rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-  transition: background-color 0.2s ease;
+  position: relative;
+  padding: 0.95rem 1.2rem;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.58);
+  border: 1px solid rgba(148, 163, 184, 0.11);
+  border-left: 3px solid ${(p) => (p.$positive ? '#34d399' : '#f87171')};
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
 
   &:hover {
-    background-color: rgba(255, 255, 255, 0.05);
-  }
-
-  &:last-child {
-    border-bottom: none;
+    background: rgba(30, 41, 59, 0.82);
+    border-color: ${(p) => (p.$positive ? 'rgba(52, 211, 153, 0.35)' : 'rgba(248, 113, 113, 0.35)')};
+    border-left-color: ${(p) => (p.$positive ? '#4ade80' : '#f87171')};
+    transform: translateX(3px);
   }
 `;
 
@@ -117,28 +128,55 @@ const TradeHeader = styled.div`
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 0.5rem;
+  gap: 0.75rem;
+  margin-bottom: 0.7rem;
+  flex-wrap: wrap;
+`;
+
+const TradeSymbolGroup = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
 `;
 
 const TradeSymbol = styled.div`
-  font-size: 1.1rem;
-  font-weight: 600;
+  font-size: 1.02rem;
+  font-weight: 700;
   font-family: 'Unbounded', sans-serif;
   color: white;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+`;
+
+const TradeTypePill = styled.span`
+  font-family: monospace;
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 0.14rem 0.45rem;
+  border-radius: 5px;
+  background: ${(p) => (p.$isBuy ? 'rgba(34, 197, 94, 0.12)' : 'rgba(244, 63, 94, 0.12)')};
+  color: ${(p) => (p.$isBuy ? '#4ade80' : '#fb7185')};
+  border: 1px solid ${(p) => (p.$isBuy ? 'rgba(34, 197, 94, 0.25)' : 'rgba(244, 63, 94, 0.25)')};
 `;
 
 const TradeResult = styled.div`
-  font-size: 1rem;
+  font-size: 0.88rem;
   font-weight: 700;
   font-family: 'Unbounded', sans-serif;
-  color: ${props => props.$positive ? '#4ade80' : '#f87171'};
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  color: ${(props) => (props.$positive ? '#4ade80' : '#f87171')};
+  background: ${(props) => (props.$positive ? 'rgba(34, 197, 94, 0.12)' : 'rgba(244, 63, 94, 0.12)')};
+  border: 1px solid ${(props) => (props.$positive ? 'rgba(52, 211, 153, 0.28)' : 'rgba(248, 113, 113, 0.28)')};
 `;
 
 const TradeDetails = styled.div`
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  gap: 0.5rem;
-  font-size: 0.9rem;
+  grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+  gap: 0.55rem;
+  font-size: 0.85rem;
   color: #94a3b8;
   font-family: 'Unbounded', sans-serif;
 `;
@@ -146,17 +184,19 @@ const TradeDetails = styled.div`
 const TradeDetail = styled.div`
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 0.2rem;
 `;
 
 const DetailLabel = styled.span`
-  font-size: 0.8rem;
+  font-size: 0.7rem;
+  color: #64748b;
   font-weight: 500;
 `;
 
 const DetailValue = styled.span`
+  font-size: 0.86rem;
   font-weight: 600;
-  color: white;
+  color: #e2e8f0;
 `;
 
 const EmptyState = styled.div`
@@ -193,20 +233,24 @@ const TradeHeaderRight = styled.div`
 `;
 
 const DeleteButton = styled.button`
-  background: none;
-  border: none;
-  color: ${colors.status.error};
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  color: ${(p) => (p.$variant === 'edit' ? '#94a3b8' : '#94a3b8')};
   cursor: pointer;
-  padding: 0.25rem;
-  border-radius: 4px;
+  padding: 0.38rem;
+  border-radius: 7px;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.2s ease;
+  transition: all 0.18s ease;
 
   &:hover {
-    background-color: ${withOpacity(colors.status.error, 0.1)};
-    transform: scale(1.1);
+    color: ${(p) => (p.$variant === 'edit' ? '#38bdf8' : '#f87171')};
+    background: ${(p) =>
+      p.$variant === 'edit' ? 'rgba(56, 189, 248, 0.14)' : 'rgba(248, 113, 113, 0.14)'};
+    border-color: ${(p) =>
+      p.$variant === 'edit' ? 'rgba(56, 189, 248, 0.35)' : 'rgba(248, 113, 113, 0.35)'};
+    transform: scale(1.06);
   }
 
   &:active {
@@ -712,68 +756,85 @@ const ClosedTradesHistory = ({ closedTrades, loading, error, onDeleteTrade, onUp
             <EmptyText>No se encontraron trades con los filtros aplicados</EmptyText>
           </EmptyState>
         ) : (
-          filteredTrades.map((trade, index) => (
-            <TradeItem
-              key={trade.id}
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.3, delay: index * 0.05 }}
-              onClick={() => handleTradeClick(trade)}
-              style={{ cursor: 'pointer' }}
-            >
-              <TradeHeader>
-                <TradeSymbol>
-                  {getTradeAttr(trade, 'symbol')} - {getTradeAttr(trade, 'type') === 'buy' ? 'Compra' : 'Venta'}
-                </TradeSymbol>
-                <TradeHeaderRight>
-                  <TradeResult $positive={calculateTradeResult(trade) >= 0}>
-                    {formatPercentage(calculateTradeResult(trade))}%
-                  </TradeResult>
-                  <DeleteButton 
-                    onClick={(e) => handleEditClick(trade, e)}
-                    title="Editar trade"
-                    style={{ marginRight: '0.5rem', background: colors.primary }}
-                  >
-                    <Edit2 size={16} />
-                  </DeleteButton>
-                  <DeleteButton 
-                    onClick={(e) => {
-                      e.stopPropagation(); // Evitar que se abra el modal
-                      handleDeleteClick(trade);
-                    }}
-                    title="Eliminar trade del historial"
-                  >
-                    <Trash2 size={16} />
-                  </DeleteButton>
-                </TradeHeaderRight>
-              </TradeHeader>
+          filteredTrades.map((trade, index) => {
+            const sym = getTradeAttr(trade, 'symbol');
+            const isBuy = getTradeAttr(trade, 'type') === 'buy';
+            const resPct = calculateTradeResult(trade);
+            const isPositive = resPct >= 0;
 
-              <TradeDetails>
-                <TradeDetail>
-                  <DetailLabel>Entrada</DetailLabel>
-                  <DetailValue>{formatCurrency(getTradeAttr(trade, 'entry_price'))}</DetailValue>
-                </TradeDetail>
-                <TradeDetail>
-                  <DetailLabel>Salida</DetailLabel>
-                  <DetailValue>{formatCurrency(getTradeAttr(trade, 'exit_price'))}</DetailValue>
-                </TradeDetail>
-                <TradeDetail>
-                  <DetailLabel>% Cartera</DetailLabel>
-                  <DetailValue>
-                    {getTradeAttr(trade, 'portfolio_percentage') ? `${getTradeAttr(trade, 'portfolio_percentage')}%` : 'N/A'}
-                  </DetailValue>
-                </TradeDetail>
-                <TradeDetail>
-                  <DetailLabel>Estrategia</DetailLabel>
-                  <DetailValue>{getStrategyDisplayName(getTradeAttr(trade, 'strategy'))}</DetailValue>
-                </TradeDetail>
-                <TradeDetail>
-                  <DetailLabel>Cerrado</DetailLabel>
-                  <DetailValue>{formatTradeDate(getTradeAttr(trade, 'closed_at'))}</DetailValue>
-                </TradeDetail>
-              </TradeDetails>
-            </TradeItem>
-          ))
+            return (
+              <TradeItem
+                key={trade.id}
+                $positive={isPositive}
+                initial={{ opacity: 0, x: -12 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ duration: 0.22, delay: Math.min(index * 0.025, 0.25) }}
+                onClick={() => handleTradeClick(trade)}
+                style={{ cursor: 'pointer' }}
+              >
+                <TradeHeader>
+                  <TradeSymbolGroup>
+                    <TickerLogo symbol={sym} size={36} glow={false} />
+                    <TradeSymbol>
+                      <span>{sym}</span>
+                      <TradeTypePill $isBuy={isBuy}>
+                        {isBuy ? 'LONG' : 'SHORT'}
+                      </TradeTypePill>
+                    </TradeSymbol>
+                  </TradeSymbolGroup>
+
+                  <TradeHeaderRight>
+                    <TradeResult $positive={isPositive}>
+                      {formatPercentage(resPct)}%
+                    </TradeResult>
+                    <DeleteButton
+                      $variant="edit"
+                      onClick={(e) => handleEditClick(trade, e)}
+                      title="Editar trade"
+                    >
+                      <Edit2 size={15} />
+                    </DeleteButton>
+                    <DeleteButton
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDeleteClick(trade);
+                      }}
+                      title="Eliminar trade del historial"
+                    >
+                      <Trash2 size={15} />
+                    </DeleteButton>
+                  </TradeHeaderRight>
+                </TradeHeader>
+
+                <TradeDetails>
+                  <TradeDetail>
+                    <DetailLabel>Entrada</DetailLabel>
+                    <DetailValue>{formatCurrency(getTradeAttr(trade, 'entry_price'))}</DetailValue>
+                  </TradeDetail>
+                  <TradeDetail>
+                    <DetailLabel>Salida</DetailLabel>
+                    <DetailValue>{formatCurrency(getTradeAttr(trade, 'exit_price'))}</DetailValue>
+                  </TradeDetail>
+                  <TradeDetail>
+                    <DetailLabel>% Cartera</DetailLabel>
+                    <DetailValue>
+                      {getTradeAttr(trade, 'portfolio_percentage')
+                        ? `${getTradeAttr(trade, 'portfolio_percentage')}%`
+                        : 'N/A'}
+                    </DetailValue>
+                  </TradeDetail>
+                  <TradeDetail>
+                    <DetailLabel>Estrategia</DetailLabel>
+                    <DetailValue>{getStrategyDisplayName(getTradeAttr(trade, 'strategy'))}</DetailValue>
+                  </TradeDetail>
+                  <TradeDetail>
+                    <DetailLabel>Cerrado</DetailLabel>
+                    <DetailValue>{formatTradeDate(getTradeAttr(trade, 'closed_at'))}</DetailValue>
+                  </TradeDetail>
+                </TradeDetails>
+              </TradeItem>
+            );
+          })
         )}
       </TradesList>
 

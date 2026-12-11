@@ -175,6 +175,23 @@ class ApiService {
     return result;
   }
 
+  async getTradeExitInsights(tradeIds = [], windowDays = 5) {
+    if (!this.token) throw new Error('Usuario no autenticado.');
+    const ids = [...new Set(tradeIds.map((id) => parseInt(id, 10)).filter((n) => Number.isInteger(n) && n > 0))];
+    if (ids.length === 0) return { windowDays, insights: {} };
+
+    const win = Number(windowDays) === 3 ? 3 : 5;
+    const response = await fetch(
+      `${this.baseURL}/trades/exit-insights?tradeIds=${ids.join(',')}&window=${win}`,
+      { headers: this.getHeaders() }
+    );
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error?.message || `Error ${response.status}`);
+    }
+    return response.json();
+  }
+
   async createTrade(tradeData, accountType = 'propia') {
     if (!this.token) throw new Error('Usuario no autenticado. Por favor inicia sesión.');
 

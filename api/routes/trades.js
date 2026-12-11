@@ -18,6 +18,30 @@ router.post('/import-ieb', async (req, res) => {
   }
 });
 
+// ─── GET /api/trades/exit-insights ────────────────────────────────────────────
+router.get('/exit-insights', async (req, res) => {
+  try {
+    const rawIds = String(req.query.tradeIds || '').trim();
+    const tradeIds = rawIds
+      ? rawIds.split(',').map((s) => parseInt(s.trim(), 10)).filter((n) => Number.isInteger(n) && n > 0)
+      : [];
+    const windowDays = parseInt(req.query.window, 10) === 3 ? 3 : 5;
+
+    const { getOrComputeExitInsights } = require('../services/tradeInsightsService');
+    const result = await getOrComputeExitInsights({
+      db: getPool(),
+      userId: req.user.id,
+      tradeIds,
+      windowDays,
+    });
+
+    return res.json(result);
+  } catch (error) {
+    console.error('Error en GET /trades/exit-insights:', error);
+    return res.status(500).json({ error: { message: 'Error al calcular insights de salidas.' } });
+  }
+});
+
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 /**
@@ -181,6 +205,14 @@ router.put('/:id', async (req, res) => {
       `UPDATE trades SET ${setClauses.join(', ')} WHERE id = ?`,
       values
     );
+
+    // Si cambió precio/fecha/símbolo/estado de salida, invalidar insights congelados de este trade
+    const affectsInsight = ['symbol', 'type', 'exit_price', 'closed_at', 'status'].some((f) =>
+      Object.prototype.hasOwnProperty.call(updateData, f)
+    );
+    if (affectsInsight) {
+      await db.execute('DELETE FROM trade_exit_insights WHERE trade_id = ?', [tradeId]).catch(() => {});
+    }
 
     // Retornar el trade actualizado
     const [rows] = await db.execute('SELECT * FROM trades WHERE id = ?', [tradeId]);

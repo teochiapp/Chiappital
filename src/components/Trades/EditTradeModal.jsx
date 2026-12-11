@@ -341,19 +341,6 @@ const EditTradeModal = ({ isOpen, onClose, trade, onTradeUpdated }) => {
                 </FormGroup>
 
                 <FormGroup>
-                  <Label htmlFor="entry_price_ars">Precio de Entrada (ARS)</Label>
-                  <Input
-                    type="number"
-                    id="entry_price_ars"
-                    name="entry_price_ars"
-                    value={formData.entry_price_ars}
-                    onChange={handleChange}
-                    placeholder="0.00"
-                    step="0.01"
-                  />
-                </FormGroup>
-
-                <FormGroup>
                   <Label htmlFor="stop_loss">Stop Loss</Label>
                   <Input
                     type="number"

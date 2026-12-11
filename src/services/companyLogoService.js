@@ -4,23 +4,51 @@
 class CompanyLogoService {
   constructor() {
     this.logoCache = new Map();
+    this.pendingRequests = new Map();
 
     // Mapeo simbolo a dominio para logo.dev
     this.symbolToDomain = {
-      // ETFs
+      // ETFs & Índices
       'SPY': 'ssga.com',
       'QQQ': 'invesco.com',
       'DIA': 'ssga.com',
       'IWM': 'ishares.com',
       'VTI': 'vanguard.com',
       'VOO': 'vanguard.com',
+      'VGK': 'vanguard.com',
       'ARKK': 'ark-invest.com',
       'GLD': 'spdrgoldshares.com',
+      'SLV': 'ishares.com',
       'TLT': 'ishares.com',
+      'IBIT': 'ishares.com',
+      'ETHA': 'ishares.com',
+      'EWZ': 'ishares.com',
+      'EWJ': 'ishares.com',
+      'FXI': 'ishares.com',
+      'EWY': 'ishares.com',
+      'EWC': 'ishares.com',
+      'INDA': 'ishares.com',
+      'ARGT': 'globalxetfs.com',
+      'SH': 'proshares.com',
+      'PSQ': 'proshares.com',
+      'TQQQ': 'proshares.com',
+      'SQQQ': 'proshares.com',
       'XLF': 'sectorspdrs.com',
       'XLE': 'sectorspdrs.com',
       'XLK': 'sectorspdrs.com',
-      // Big Tech US
+      'XLV': 'sectorspdrs.com',
+      'XLI': 'sectorspdrs.com',
+      'XLP': 'sectorspdrs.com',
+      'XLY': 'sectorspdrs.com',
+      'XLU': 'sectorspdrs.com',
+      'XLC': 'sectorspdrs.com',
+      'XLB': 'sectorspdrs.com',
+      'XLRE': 'sectorspdrs.com',
+      'SMH': 'vaneck.com',
+      'GDX': 'vaneck.com',
+      'CIBR': 'ftportfolios.com',
+      'MAGS': 'roundhillinvestments.com',
+      // Big Tech & Semis US
       'AAPL': 'apple.com',
       'GOOGL': 'google.com',
       'GOOG': 'google.com',
@@ -31,6 +59,37 @@ class CompanyLogoService {
       'FB': 'meta.com',
       'NFLX': 'netflix.com',
       'NVDA': 'nvidia.com',
+      'AVGO': 'broadcom.com',
+      'TSM': 'tsmc.com',
+      'MU': 'micron.com',
+      'ASML': 'asml.com',
+      'ARM': 'arm.com',
+      'QCOM': 'qualcomm.com',
+      'TXN': 'ti.com',
+      'LRCX': 'lamresearch.com',
+      'AMAT': 'appliedmaterials.com',
+      'KLAC': 'kla.com',
+      'MRVL': 'marvell.com',
+      'ANET': 'arista.com',
+      'VRT': 'vertiv.com',
+      'NBIS': 'nebius.com',
+      'CRWV': 'coreweave.com',
+      'IREN': 'iren.com',
+      'MSTR': 'strategy.com',
+      'HUT': 'hut8.com',
+      'RIOT': 'riotplatforms.com',
+      'MARA': 'mara.com',
+      'CLSK': 'cleanspark.com',
+      'LLY': 'lilly.com',
+      'COST': 'costco.com',
+      'BRK.B': 'berkshirehathaway.com',
+      'BRK-B': 'berkshirehathaway.com',
+      'CAT': 'caterpillar.com',
+      'GE': 'geaerospace.com',
+      'LMT': 'lockheedmartin.com',
+      'RTX': 'rtx.com',
+      'VIST': 'vistaenergy.com',
+      'GLOB': 'globant.com',
       // Finanzas US
       'JPM': 'jpmorganchase.com',
       'BAC': 'bankofamerica.com',
@@ -123,29 +182,12 @@ class CompanyLogoService {
   _buildCandidateUrls(symbol) {
     const upper = symbol.toUpperCase();
     const baseSymbol = upper.split('.')[0];
-    const domain = this.symbolToDomain[upper];
     const urls = [];
 
-    if (domain) {
-      // logo.dev - sucesor oficial de clearbit (free tier sin key para uso basico)
-      urls.push('https://img.logo.dev/' + domain + '?token=pk_public&size=128&format=png');
-    }
-
-    // logostream.dev - especializado en fintech/tickers
-    urls.push('https://storage.googleapis.com/logostream-prod/' + upper + '.png');
-    if (baseSymbol !== upper) {
-      urls.push('https://storage.googleapis.com/logostream-prod/' + baseSymbol + '.png');
-    }
-
-    // financialmodelingprep CDN - sin key, imagenes publicas
+    // financialmodelingprep CDN - publico, rapido y con CORS (*)
     urls.push('https://financialmodelingprep.com/image-stock/' + upper + '.png');
     if (baseSymbol !== upper) {
       urls.push('https://financialmodelingprep.com/image-stock/' + baseSymbol + '.png');
-    }
-
-    // logo.dev con dominio inferido como ultimo recurso
-    if (!domain) {
-      urls.push('https://img.logo.dev/' + baseSymbol.toLowerCase() + '.com?token=pk_public&size=128&format=png');
     }
 
     return [...new Set(urls)];
@@ -174,32 +216,49 @@ class CompanyLogoService {
     });
   }
 
+  getCachedLogo(symbol) {
+    if (!symbol) return undefined;
+    const upper = String(symbol).trim().toUpperCase();
+    return this.logoCache.has(upper) ? this.logoCache.get(upper) : undefined;
+  }
+
   async getCompanyLogo(symbol) {
     if (!symbol) return null;
-    const upper = symbol.toUpperCase();
+    const upper = String(symbol).trim().toUpperCase();
 
     if (this.logoCache.has(upper)) {
       return this.logoCache.get(upper);
     }
 
-    try {
-      const candidates = this._buildCandidateUrls(upper);
-
-      for (const url of candidates) {
-        const valid = await this._validateImageUrl(url);
-        if (valid) {
-          this.logoCache.set(upper, url);
-          return url;
-        }
-      }
-
-      this.logoCache.set(upper, null);
-      return null;
-    } catch (err) {
-      console.warn('[LogoService] Error obteniendo logo para ' + symbol + ':', err);
-      this.logoCache.set(upper, null);
-      return null;
+    if (this.pendingRequests.has(upper)) {
+      return this.pendingRequests.get(upper);
     }
+
+    const promise = (async () => {
+      try {
+        const candidates = this._buildCandidateUrls(upper);
+
+        for (const url of candidates) {
+          const valid = await this._validateImageUrl(url);
+          if (valid) {
+            this.logoCache.set(upper, url);
+            return url;
+          }
+        }
+
+        this.logoCache.set(upper, null);
+        return null;
+      } catch (err) {
+        console.warn('[LogoService] Error obteniendo logo para ' + symbol + ':', err);
+        this.logoCache.set(upper, null);
+        return null;
+      } finally {
+        this.pendingRequests.delete(upper);
+      }
+    })();
+
+    this.pendingRequests.set(upper, promise);
+    return promise;
   }
 
   clearCache() {

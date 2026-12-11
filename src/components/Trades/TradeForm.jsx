@@ -1,8 +1,20 @@
-import React, { useState } from 'react';
-import { motion } from 'framer-motion';
-import styled from 'styled-components';
-import { Search, TrendingUp, DollarSign, Percent, Shield, Target, BookOpen, Lightbulb } from 'lucide-react';
+import React, { useState, useRef, useMemo } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import styled, { keyframes } from 'styled-components';
+import {
+  Search,
+  DollarSign,
+  Percent,
+  Shield,
+  Target,
+  BookOpen,
+  RefreshCw,
+  CheckCircle2,
+  Scale,
+} from 'lucide-react';
 import SymbolSearch from '../common/SymbolSearch';
+import TickerLogo from './TickerLogo';
+import priceService from '../../services/priceService';
 import { colors } from '../../styles/colors';
 import { getAllCountries, getAllSectors } from '../../config/marketData';
 
@@ -226,6 +238,112 @@ const SymbolSubtitle = styled.div`
   color: #94a3b8;
 `;
 
+const spin = keyframes`
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+`;
+
+const LabelRow = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+`;
+
+const PriceRefreshMini = styled.button`
+  background: rgba(56, 189, 248, 0.1);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  color: #7dd3fc;
+  border-radius: 6px;
+  padding: 0.22rem 0.48rem;
+  font-family: monospace;
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  transition: all 0.18s ease;
+
+  &:hover:not(:disabled) {
+    background: rgba(56, 189, 248, 0.2);
+    color: white;
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .spin {
+    animation: ${spin} 0.9s linear infinite;
+  }
+`;
+
+const PriceHint = styled.div`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: monospace;
+  font-size: 0.72rem;
+  color: ${(p) => (p.$tone === 'ok' ? '#34d399' : p.$tone === 'loading' ? '#38bdf8' : '#94a3b8')};
+`;
+
+const RiskRewardBanner = styled(motion.div)`
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.85rem 1.05rem;
+  border-radius: 10px;
+  background: ${(p) =>
+    p.$ratio >= 2
+      ? 'rgba(16, 185, 129, 0.08)'
+      : p.$ratio >= 1
+        ? 'rgba(245, 158, 11, 0.08)'
+        : 'rgba(244, 63, 94, 0.08)'};
+  border: 1px solid
+    ${(p) =>
+      p.$ratio >= 2
+        ? 'rgba(52, 211, 153, 0.28)'
+        : p.$ratio >= 1
+          ? 'rgba(251, 191, 36, 0.28)'
+          : 'rgba(248, 113, 113, 0.28)'};
+`;
+
+const RRTitle = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: 'Unbounded', sans-serif;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #e2e8f0;
+`;
+
+const RRMetrics = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  font-family: monospace;
+  font-size: 0.8rem;
+`;
+
+const RRMetric = styled.span`
+  color: ${(p) => p.$color || '#cbd5e1'};
+  font-weight: 700;
+`;
+
+const formatAutoPrice = (price, isBond = false) => {
+  const num = Number(price);
+  if (!Number.isFinite(num) || num <= 0) return '';
+  const decimals = isBond ? (num < 10 ? 4 : 2) : 2;
+  return String(Number(num.toFixed(decimals)));
+};
+
 const TradeForm = ({ onTradeAdded }) => {
   const [formData, setFormData] = useState({
     symbol: '',
@@ -241,26 +359,91 @@ const TradeForm = ({ onTradeAdded }) => {
   });
 
   const [loading, setLoading] = useState(false);
+  const [priceLoading, setPriceLoading] = useState(false);
+  const [priceStatus, setPriceStatus] = useState(null); // { tone: 'ok'|'loading'|'info', text: string }
   const [success, setSuccess] = useState('');
   const [error, setError] = useState('');
 
+  const priceReqIdRef = useRef(0);
+  const entryManuallyEditedRef = useRef(false);
+
   const handleInputChange = (e) => {
     const { name, value } = e.target;
+    if (name === 'entryPrice') {
+      entryManuallyEditedRef.current = true;
+    }
     setFormData(prev => ({
       ...prev,
       [name]: value
     }));
   };
 
-  // Manejar selección de símbolo desde el buscador
+  const fetchAndPrefillPrice = async (symbol, { force = false, isBond = false } = {}) => {
+    const clean = String(symbol || '').trim().toUpperCase();
+    if (!clean) return;
+    const reqId = ++priceReqIdRef.current;
+    setPriceLoading(true);
+    setPriceStatus({ tone: 'loading', text: `Obteniendo precio actual de ${clean}…` });
+    try {
+      const livePrice = await priceService.getCurrentPrice(clean, force);
+      if (reqId !== priceReqIdRef.current) return;
+      if (livePrice && Number(livePrice) > 0) {
+        const formatted = formatAutoPrice(livePrice, isBond);
+        if (force || !entryManuallyEditedRef.current) {
+          setFormData(prev => (prev.symbol === clean ? { ...prev, entryPrice: formatted } : prev));
+        }
+        setPriceStatus({ tone: 'ok', text: `Precio actual cargado ($${formatted}) · editable` });
+      } else {
+        setPriceStatus({ tone: 'info', text: 'Sin cotización automática · ingresá el precio manualmente' });
+      }
+    } catch {
+      if (reqId !== priceReqIdRef.current) return;
+      setPriceStatus({ tone: 'info', text: 'Sin cotización automática · ingresá el precio manualmente' });
+    } finally {
+      if (reqId === priceReqIdRef.current) setPriceLoading(false);
+    }
+  };
+
+  // Manejar selección de símbolo desde el buscador y precargar precio actual
   const handleSymbolSelect = (symbolData) => {
+    entryManuallyEditedRef.current = false;
+    const immediatePrice = Number(symbolData?.currentPrice);
+    const hasImmediate = Number.isFinite(immediatePrice) && immediatePrice > 0;
+    const formattedImmediate = hasImmediate
+      ? formatAutoPrice(immediatePrice, Boolean(symbolData?.isBond))
+      : '';
+
     setFormData(prev => ({
       ...prev,
       symbol: symbolData.symbol,
-      symbolData: symbolData
+      symbolData: symbolData,
+      entryPrice: hasImmediate ? formattedImmediate : '',
     }));
-    console.log('✅ Símbolo seleccionado:', symbolData);
+
+    if (hasImmediate) {
+      priceReqIdRef.current += 1;
+      setPriceLoading(false);
+      setPriceStatus({ tone: 'ok', text: `Precio actual cargado ($${formattedImmediate}) · editable` });
+    } else {
+      fetchAndPrefillPrice(symbolData.symbol, { force: false, isBond: Boolean(symbolData?.isBond) });
+    }
   };
+
+  const riskReward = useMemo(() => {
+    const entry = parseFloat(formData.entryPrice);
+    const sl = parseFloat(formData.stopLoss);
+    const tp = parseFloat(formData.takeProfit);
+    if (!(entry > 0) || !(sl > 0) || !(tp > 0)) return null;
+    const isBuy = formData.type !== 'sell';
+    const risk = isBuy ? entry - sl : sl - entry;
+    const reward = isBuy ? tp - entry : entry - tp;
+    if (!(risk > 0) || !(reward > 0)) return null;
+    return {
+      riskPct: (risk / entry) * 100,
+      rewardPct: (reward / entry) * 100,
+      ratio: reward / risk,
+    };
+  }, [formData.entryPrice, formData.stopLoss, formData.takeProfit, formData.type]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -314,6 +497,10 @@ const TradeForm = ({ onTradeAdded }) => {
   };
 
   const handleReset = () => {
+    priceReqIdRef.current += 1;
+    entryManuallyEditedRef.current = false;
+    setPriceLoading(false);
+    setPriceStatus(null);
     setFormData({
       symbol: '',
       symbolData: null,
@@ -355,19 +542,25 @@ const TradeForm = ({ onTradeAdded }) => {
               </Label>
               <SymbolSearch
                 onSymbolSelect={handleSymbolSelect}
-                onQuoteUpdate={item => setFormData(prev => prev.symbol === item.symbol
-                  ? { ...prev, symbolData: item } : prev)}
+                onQuoteUpdate={(item) => {
+                  setFormData((prev) => {
+                    if (prev.symbol !== item.symbol) return prev;
+                    const next = { ...prev, symbolData: item };
+                    if (!entryManuallyEditedRef.current && item.currentPrice > 0) {
+                      const formatted = formatAutoPrice(item.currentPrice, Boolean(item.isBond));
+                      next.entryPrice = formatted;
+                      setPriceStatus({ tone: 'ok', text: `Precio actual cargado ($${formatted}) · editable` });
+                      setPriceLoading(false);
+                    }
+                    return next;
+                  });
+                }}
                 placeholder="Buscar Apple, AL30, GD30, bonos..."
                 initialValue={formData.symbol}
               />
               {formData.symbolData && (
                 <SelectedSymbolInfo>
-                  <SymbolIcon>
-                    {formData.symbolData.type === 'Crypto' ? '🪙' : 
-                     formData.symbolData.region === 'AR' ? '🇦🇷' :
-                     formData.symbolData.region === 'BR' ? '🇧🇷' :
-                     formData.symbolData.region === 'CN' ? '🇨🇳' : '🇺🇸'}
-                  </SymbolIcon>
+                  <TickerLogo symbol={formData.symbolData.symbol} size={42} />
                   <SymbolDetails>
                     <SymbolTitle>{formData.symbolData.symbol} - {formData.symbolData.name}</SymbolTitle>
                     <SymbolSubtitle>{formData.symbolData.sector} • {formData.symbolData.region} • {formData.symbolData.currency}</SymbolSubtitle>
@@ -435,36 +628,45 @@ const TradeForm = ({ onTradeAdded }) => {
             )}
 
             <FormGroup>
-              <Label htmlFor="entryPrice">
-                <DollarSign size={16} />
-                Precio de Entrada (USD) *
-              </Label>
+              <LabelRow>
+                <Label htmlFor="entryPrice">
+                  <DollarSign size={16} />
+                  Precio de Entrada (USD) *
+                </Label>
+                {formData.symbol && (
+                  <PriceRefreshMini
+                    type="button"
+                    disabled={priceLoading}
+                    onClick={() => {
+                      entryManuallyEditedRef.current = false;
+                      fetchAndPrefillPrice(formData.symbol, {
+                        force: true,
+                        isBond: Boolean(formData.symbolData?.isBond),
+                      });
+                    }}
+                    title="Actualizar con el precio actual del sistema"
+                  >
+                    <RefreshCw size={11} className={priceLoading ? 'spin' : ''} />
+                    {priceLoading ? 'Cargando…' : 'Precio actual'}
+                  </PriceRefreshMini>
+                )}
+              </LabelRow>
               <Input
                 type="number"
                 id="entryPrice"
                 name="entryPrice"
                 value={formData.entryPrice}
                 onChange={handleInputChange}
-                placeholder="0.00"
+                placeholder={priceLoading ? 'Obteniendo precio…' : '0.00'}
                 step={formData.symbolData?.isBond ? 'any' : '0.01'}
                 required
               />
-            </FormGroup>
-
-            <FormGroup>
-              <Label htmlFor="entryPriceArs">
-                <DollarSign size={16} />
-                Precio de Entrada (ARS)
-              </Label>
-              <Input
-                type="number"
-                id="entryPriceArs"
-                name="entryPriceArs"
-                value={formData.entryPriceArs}
-                onChange={handleInputChange}
-                placeholder="0.00"
-                step="0.01"
-              />
+              {priceStatus && (
+                <PriceHint $tone={priceStatus.tone}>
+                  {priceStatus.tone === 'ok' && <CheckCircle2 size={12} />}
+                  <span>{priceStatus.text}</span>
+                </PriceHint>
+              )}
             </FormGroup>
 
             <FormGroup>
@@ -516,6 +718,30 @@ const TradeForm = ({ onTradeAdded }) => {
                 step="0.01"
               />
             </FormGroup>
+
+            <AnimatePresence>
+              {riskReward && (
+                <RiskRewardBanner
+                  $ratio={riskReward.ratio}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.22 }}
+                >
+                  <RRTitle>
+                    <Scale size={16} color={riskReward.ratio >= 2 ? '#34d399' : riskReward.ratio >= 1 ? '#fbbf24' : '#f87171'} />
+                    Relación Riesgo / Beneficio
+                  </RRTitle>
+                  <RRMetrics>
+                    <RRMetric $color="#f87171">Riesgo: -{riskReward.riskPct.toFixed(2)}%</RRMetric>
+                    <RRMetric $color="#4ade80">Objetivo: +{riskReward.rewardPct.toFixed(2)}%</RRMetric>
+                    <RRMetric $color={riskReward.ratio >= 2 ? '#34d399' : riskReward.ratio >= 1 ? '#fbbf24' : '#f87171'}>
+                      R:R 1 : {riskReward.ratio.toFixed(2)}
+                    </RRMetric>
+                  </RRMetrics>
+                </RiskRewardBanner>
+              )}
+            </AnimatePresence>
 
           </FormGrid>
 

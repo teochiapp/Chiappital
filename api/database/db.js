@@ -1133,6 +1133,37 @@ async function initializeDatabase() {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
   `);
 
+  // Insights congelados post-salida (ventana fija 3d / 5d por venta)
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS trade_exit_insights (
+      id                     INT AUTO_INCREMENT PRIMARY KEY,
+      trade_id               INT NOT NULL,
+      user_id                INT NOT NULL,
+      symbol                 VARCHAR(30) NOT NULL,
+      window_days            TINYINT NOT NULL DEFAULT 5,
+      exit_date              DATE NOT NULL,
+      exit_price             DECIMAL(15, 6) NOT NULL,
+      target_date            DATE NOT NULL,
+      target_close           DECIMAL(15, 6) NOT NULL,
+      sessions_elapsed       TINYINT NOT NULL,
+      is_final               TINYINT(1) NOT NULL DEFAULT 0,
+      stock_return_pct       DECIMAL(10, 4) NOT NULL,
+      window_low             DECIMAL(15, 6) DEFAULT NULL,
+      window_high            DECIMAL(15, 6) DEFAULT NULL,
+      max_drop_pct           DECIMAL(10, 4) DEFAULT NULL,
+      max_rally_pct          DECIMAL(10, 4) DEFAULT NULL,
+      benchmark_symbol       VARCHAR(30) DEFAULT NULL,
+      benchmark_return_pct   DECIMAL(10, 4) DEFAULT NULL,
+      relative_vs_benchmark  DECIMAL(10, 4) DEFAULT NULL,
+      computed_at            DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at             DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      FOREIGN KEY (trade_id) REFERENCES trades(id) ON DELETE CASCADE,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+      UNIQUE KEY uniq_trade_window (trade_id, window_days),
+      INDEX idx_user_window (user_id, window_days)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  `);
+
   console.log('✅ Base de datos inicializada correctamente');
 }
 
