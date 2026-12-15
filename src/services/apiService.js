@@ -192,6 +192,50 @@ class ApiService {
     return response.json();
   }
 
+  async getDayReviews({ accountType = 'propia', year, month } = {}) {
+    if (!this.token) throw new Error('Usuario no autenticado.');
+    const params = new URLSearchParams({ account_type: accountType });
+    if (year) params.set('year', String(year));
+    if (month) params.set('month', String(month));
+
+    const response = await fetch(`${this.baseURL}/trades/day-reviews?${params.toString()}`, {
+      headers: this.getHeaders(),
+    });
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error?.message || `Error ${response.status}`);
+    }
+    return response.json();
+  }
+
+  async saveDayReviewNote(date, note, accountType = 'propia') {
+    if (!this.token) throw new Error('Usuario no autenticado.');
+    const response = await fetch(`${this.baseURL}/trades/day-reviews/${encodeURIComponent(date)}`, {
+      method: 'PUT',
+      headers: this.getHeaders(),
+      body: JSON.stringify({ account_type: accountType, note }),
+    });
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error?.message || `Error ${response.status}`);
+    }
+    return response.json();
+  }
+
+  async captureDayReview(accountType = 'propia', date = null) {
+    if (!this.token) throw new Error('Usuario no autenticado.');
+    const response = await fetch(`${this.baseURL}/trades/day-reviews/capture`, {
+      method: 'POST',
+      headers: this.getHeaders(),
+      body: JSON.stringify({ account_type: accountType, ...(date ? { date } : {}) }),
+    });
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error?.message || `Error ${response.status}`);
+    }
+    return response.json();
+  }
+
   async createTrade(tradeData, accountType = 'propia') {
     if (!this.token) throw new Error('Usuario no autenticado. Por favor inicia sesión.');
 

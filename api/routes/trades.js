@@ -42,6 +42,85 @@ router.get('/exit-insights', async (req, res) => {
   }
 });
 
+// ─── GET /api/trades/day-reviews ──────────────────────────────────────────────
+router.get('/day-reviews', async (req, res) => {
+  try {
+    const accountType = req.query.account_type || 'propia';
+    if (!['propia', 'compartida'].includes(accountType)) {
+      return res.status(400).json({ error: { message: 'account_type debe ser propia o compartida.' } });
+    }
+    const year = req.query.year ? parseInt(req.query.year, 10) : undefined;
+    const month = req.query.month ? parseInt(req.query.month, 10) : undefined;
+
+    const { getMonthDayReviews } = require('../services/dayReviewService');
+    const data = await getMonthDayReviews({
+      db: getPool(),
+      userId: req.user.id,
+      accountType,
+      year,
+      month,
+    });
+    return res.json(data);
+  } catch (error) {
+    console.error('Error en GET /trades/day-reviews:', error);
+    return res.status(500).json({ error: { message: 'Error al obtener el Day Review mensual.' } });
+  }
+});
+
+// ─── POST /api/trades/day-reviews/capture ─────────────────────────────────────
+router.post('/day-reviews/capture', async (req, res) => {
+  try {
+    const accountType = req.body?.account_type || 'propia';
+    if (!['propia', 'compartida'].includes(accountType)) {
+      return res.status(400).json({ error: { message: 'account_type debe ser propia o compartida.' } });
+    }
+    const {
+      getArgentinaNow,
+      captureDailyReviewForAccount,
+    } = require('../services/dayReviewService');
+    const arg = getArgentinaNow();
+    const dateKey = req.body?.date || arg.dateKey;
+
+    const captured = await captureDailyReviewForAccount({
+      db: getPool(),
+      userId: req.user.id,
+      accountType,
+      dateKey,
+      isAutoCaptured: arg.dateKey === dateKey && arg.isAfterClose,
+    });
+
+    return res.json(captured);
+  } catch (error) {
+    console.error('Error en POST /trades/day-reviews/capture:', error);
+    return res.status(500).json({ error: { message: 'Error al capturar el rendimiento diario.' } });
+  }
+});
+
+// ─── PUT /api/trades/day-reviews/:date ────────────────────────────────────────
+router.put('/day-reviews/:date', async (req, res) => {
+  try {
+    const accountType = req.body?.account_type || 'propia';
+    if (!['propia', 'compartida'].includes(accountType)) {
+      return res.status(400).json({ error: { message: 'account_type debe ser propia o compartida.' } });
+    }
+    const note = req.body?.note ?? '';
+    const { saveDayReviewNote } = require('../services/dayReviewService');
+    const saved = await saveDayReviewNote({
+      db: getPool(),
+      userId: req.user.id,
+      accountType,
+      reviewDate: req.params.date,
+      note,
+    });
+    return res.json(saved);
+  } catch (error) {
+    console.error('Error en PUT /trades/day-reviews/:date:', error);
+    return res.status(error.status || 500).json({
+      error: { message: error.status ? error.message : 'Error al guardar la nota del día.' },
+    });
+  }
+});
+
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 /**

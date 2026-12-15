@@ -168,10 +168,48 @@ function initMarketScheduler() {
   }
 
   let lastResetDate = null;
+  let lastDayReviewDate = null;
+  let dayReviewRunning = false;
+
+  const checkDayReviewCapture = () => {
+    if (dayReviewRunning) return;
+    try {
+      const { getPool } = require('./database/db');
+      const {
+        getArgentinaNow,
+        captureDailyReviewsForAllUsers,
+      } = require('./services/dayReviewService');
+      const arg = getArgentinaNow();
+      if (arg.isWeekday && arg.isAfterClose && lastDayReviewDate !== arg.dateKey) {
+        dayReviewRunning = true;
+        captureDailyReviewsForAllUsers({ db: getPool() })
+          .then((res) => {
+            if (res?.executed) {
+              lastDayReviewDate = arg.dateKey;
+              if (res.captured > 0) {
+                logger.info(
+                  'DayReview',
+                  `✅ Cierre automático 18:00 AR guardado para ${res.captured} cuenta(s) (${arg.dateKey})`
+                );
+              }
+            }
+          })
+          .catch((e) => logger.error('DayReview', `Error en cierre automático 18:00 AR: ${e.message}`))
+          .finally(() => {
+            dayReviewRunning = false;
+          });
+      }
+    } catch (e) {
+      logger.error('DayReview', `Error iniciando chequeo 18:00 AR: ${e.message}`);
+    }
+  };
 
   // Iniciar scheduler de market data sync (cada 1 minuto)
   setInterval(() => {
     logger.debug('Scheduler', 'MarketSync scheduler tick');
+
+    // Captura automática de Day Review a las 18:00 hora Argentina (lunes a viernes)
+    checkDayReviewCapture();
     
     const nyTime = new Date(new Date().toLocaleString("en-US", { timeZone: "America/New_York" }));
     const currentDateString = nyTime.toDateString();
@@ -208,6 +246,7 @@ function initMarketScheduler() {
   // Ejecutar un sync inicial pasados unos segundos para no bloquear el arranque
   setTimeout(() => {
     runSync('startup').catch(e => logger.error('MarketSync', `Error in initial sync: ${e.message}`));
+    checkDayReviewCapture();
   }, 5000);
 }
 

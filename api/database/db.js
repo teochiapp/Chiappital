@@ -1164,6 +1164,29 @@ async function initializeDatabase() {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
   `);
 
+  // Day Review diario del portafolio (cierre automático 18:00 AR + notas)
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS daily_portfolio_reviews (
+      id                 INT AUTO_INCREMENT PRIMARY KEY,
+      user_id            INT NOT NULL,
+      account_type       ENUM('propia', 'compartida') NOT NULL DEFAULT 'propia',
+      review_date        DATE NOT NULL,
+      portfolio_gain_pct DECIMAL(10, 4) DEFAULT NULL,
+      qqq_gain_pct       DECIMAL(10, 4) DEFAULT NULL,
+      spy_gain_pct       DECIMAL(10, 4) DEFAULT NULL,
+      diff_vs_spy_pct    DECIMAL(10, 4) DEFAULT NULL,
+      covered_weight     DECIMAL(8, 2) DEFAULT NULL,
+      note               TEXT DEFAULT NULL,
+      is_auto_captured   TINYINT(1) NOT NULL DEFAULT 0,
+      captured_at        DATETIME DEFAULT NULL,
+      created_at         DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at         DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+      UNIQUE KEY uniq_user_account_date (user_id, account_type, review_date),
+      INDEX idx_day_review_lookup (user_id, account_type, review_date)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  `);
+
   console.log('✅ Base de datos inicializada correctamente');
 }
 

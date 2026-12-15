@@ -11,12 +11,14 @@ import {
   PieChart,
   DownloadCloud,
   CalendarDays,
+  BookOpenCheck,
 } from 'lucide-react';
 import TradeForm from './TradeForm';
 import ClosedTradesHistory from './ClosedTradesHistory';
 import TradeStats from './TradeStats';
 import ActivePositions from './ActivePositions';
 import MonthlyMovements from './MonthlyMovements';
+import DayReview from './DayReview';
 import Logo from '../common/Logo';
 import { useStrapiTrades } from '../../hooks/useApiTrades';
 import { useAccount } from '../../context/AccountContext';
@@ -255,6 +257,11 @@ const TradeLogs = () => {
       label: 'Movimientos',
       icon: CalendarDays,
     },
+    {
+      id: 'day-review',
+      label: 'Day Review',
+      icon: BookOpenCheck,
+    },
   ];
 
   return (
@@ -369,6 +376,8 @@ const TradeLogs = () => {
                 <TradeForm onTradeAdded={handleTradeAdded} />
               ) : activeTab === 'movements' ? (
                 <MonthlyMovements trades={trades} loading={loading} error={error} />
+              ) : activeTab === 'day-review' ? (
+                <DayReview />
               ) : (
                 <ClosedTradesHistory
                   closedTrades={closedTrades}

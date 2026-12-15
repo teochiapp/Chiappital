@@ -1,0 +1,258 @@
+# Estructura funcional de una plataforma de Email Marketing y Automatización
+
+## 1. Núcleo de datos
+
+### 1.1. Perfiles (Profiles)
+Un perfil por persona, identificado por email, teléfono o ID externo.
+
+Incluye:
+- Propiedades estándar: nombre, ubicación y consentimiento.
+- Propiedades personalizadas (custom properties).
+
+### 1.2. Eventos (Metrics / Events)
+Cada acción realizada por un usuario se registra como un evento con timestamp y propiedades asociadas.
+
+Ejemplos:
+- Placed Order.
+- Started Checkout.
+- Viewed Product.
+- Added to Cart.
+- Opened Email.
+- Clicked Email.
+
+Los eventos pueden recibirse mediante:
+- Integraciones (Shopify, WooCommerce, etc.).
+- API.
+- SDK de tracking instalado en el sitio web.
+
+### 1.3. Listas (Lists)
+Grupos estáticos de perfiles.
+
+Se utilizan principalmente para:
+- Formularios de suscripción.
+- Importación de contactos.
+
+### 1.4. Segmentos (Segments)
+Grupos dinámicos definidos mediante condiciones. Se recalculan en tiempo real, permitiendo que los perfiles entren y salgan automáticamente.
+
+Las condiciones pueden combinar:
+
+- Propiedades del perfil: ubicación, campos personalizados, etc.
+- Comportamiento: realización de un evento determinado N veces durante los últimos Y días.
+- Engagement con emails: abrió, hizo clic o no abrió.
+- Predicciones: probabilidad de compra y Customer Lifetime Value (CLV).
+- Pertenencia a otras listas o segmentos.
+
+---
+
+## 2. Captura de contactos
+
+### 2.1. Formularios
+Diferentes formatos de captura:
+- Popups.
+- Flyouts.
+- Formularios embebidos.
+- Formularios de página completa.
+
+Reglas de disparo:
+- Tiempo transcurrido en el sitio.
+- Porcentaje de scroll.
+- Intención de salida (Exit Intent).
+
+### 2.2. Suscripción y consentimiento
+- Double opt-in opcional.
+- Consentimiento independiente por canal (email y SMS).
+
+### 2.3. Importación y sincronización
+- Importación de contactos mediante CSV.
+- Sincronización con plataformas de ecommerce.
+
+---
+
+## 3. Flows (Automatizaciones)
+
+Es el componente central del sistema.
+
+### 3.1. Trigger (Disparador)
+Define qué acción inicia una automatización.
+
+Puede ser:
+- Pertenencia a una lista.
+- Pertenencia a un segmento.
+- Realización de un evento.
+
+Ejemplos:
+- Se suscribió.
+- Abandonó el carrito.
+- Realizó su primera compra.
+
+### 3.2. Filtros del flow
+Condiciones que un perfil debe cumplir para ingresar o continuar en la automatización.
+
+Ejemplo:
+- No realizó ninguna compra desde que se activó el trigger.
+
+### 3.3. Acciones
+- Email o SMS.
+- Time Delay: esperas fijas o dinámicas.
+- Conditional Split: bifurcaciones según condiciones (Sí/No).
+- Trigger Split / Random Split: divisiones para pruebas A/B.
+- Update Profile Property: actualización de propiedades del perfil.
+- Webhooks: envío de información a sistemas externos.
+- Smart Sending: evita enviar mensajes si el perfil recibió otro durante las últimas X horas.
+
+### 3.4. Reentry (Reingreso)
+Define cuántas veces un perfil puede ingresar nuevamente al mismo flow.
+
+### 3.5. Flows predefinidos
+- Welcome Flow (bienvenida).
+- Abandoned Cart (carrito abandonado).
+- Abandoned Checkout (checkout abandonado).
+- Browse Abandonment (navegación abandonada).
+- Post-Purchase (post-compra).
+- Winback (recuperación de clientes inactivos).
+- Birthday (cumpleaños).
+
+---
+
+## 4. Campañas (Campaigns)
+
+Envíos puntuales de comunicación, como newsletters y promociones.
+
+### 4.1. Configuración de audiencia
+- Selección de listas y segmentos incluidos.
+- Exclusión de listas y segmentos.
+
+### 4.2. Contenido y configuración
+- Creación del contenido en el editor.
+- Asunto (Subject).
+- Preview Text.
+- Remitente (Sender).
+- UTM Tracking.
+
+### 4.3. Pruebas A/B
+Posibilidad de probar diferentes:
+- Asuntos.
+- Contenidos.
+- Remitentes.
+
+### 4.4. Programación de envíos
+- Envío inmediato.
+- Programación para una fecha y hora específicas.
+- Envío según la zona horaria del destinatario.
+- Smart Send Time: optimización automática del horario de envío según cada perfil.
+
+---
+
+## 5. Editor de emails y plantillas
+
+### 5.1. Editor visual
+Editor Drag & Drop con bloques de contenido:
+- Texto.
+- Imagen.
+- Botón.
+- Producto.
+- Separador.
+- Redes sociales.
+- Otros elementos de contenido.
+
+### 5.2. HTML personalizado
+Posibilidad de insertar código HTML custom.
+
+### 5.3. Contenido dinámico
+- Variables de perfil y de eventos.
+- Personalización mediante variables como {{ first_name }}.
+- Inserción dinámica de productos del carrito.
+- Contenido condicional: mostrar bloques según las características del perfil.
+
+### 5.4. Productos y recomendaciones
+- Feeds dinámicos de productos.
+- Bloques de recomendación personalizada.
+
+### 5.5. Biblioteca de plantillas
+Almacenamiento y reutilización de plantillas de emails guardadas.
+
+---
+
+## 6. Entregabilidad e infraestructura
+
+### 6.1. Autenticación de dominio
+- SPF.
+- DKIM.
+- DMARC.
+- Dominio de envío dedicado.
+
+### 6.2. Gestión de entregabilidad
+- Gestión automática de rebotes (Bounces).
+- Gestión de quejas de spam.
+- Gestión de bajas (Unsubscribes).
+- Link de baja obligatorio en todos los emails.
+- Cabecera List-Unsubscribe.
+
+### 6.3. Supresiones (Suppressions)
+Lista global de contactos que no deben recibir nuevos correos.
+
+### 6.4. Warm-up de IPs
+Calentamiento progresivo de direcciones IP para cuentas de gran volumen.
+
+### 6.5. Sunset Policy
+Política para dejar de enviar emails a perfiles inactivos y proteger la reputación del dominio de envío.
+
+---
+
+## 7. Analítica y reportes
+
+### 7.1. Métricas por campaña y flow
+- Emails enviados.
+- Emails entregados.
+- Open Rate (tasa de apertura).
+- Click Rate (tasa de clics).
+- Bajas.
+- Rebotes.
+- Quejas de spam.
+- Revenue atribuido.
+
+Ventana de atribución típica: 5 días para email.
+
+### 7.2. Dashboard general
+- Revenue atribuido a email.
+- Crecimiento de listas.
+- Engagement general.
+- Rendimiento de campañas y automatizaciones.
+
+### 7.3. Benchmarks
+Comparación del rendimiento con promedios y referencias del sector.
+
+### 7.4. Métricas predictivas
+- Customer Lifetime Value (CLV).
+- Fecha esperada del próximo pedido.
+- Riesgo de churn (abandono).
+- Género estimado.
+
+---
+
+## 8. Integraciones y API
+
+### 8.1. Integraciones nativas
+Conectores con plataformas de ecommerce:
+- Shopify.
+- WooCommerce.
+- Magento.
+- Otras plataformas.
+
+Permiten sincronizar eventos, perfiles y catálogos de productos.
+
+### 8.2. API REST
+API para gestionar:
+- Perfiles.
+- Eventos.
+- Listas.
+- Segmentos.
+- Campañas.
+- Catálogo de productos.
+
+### 8.3. Webhooks
+Comunicación y envío de información hacia sistemas externos.
+
+### 8.4. SDK de JavaScript
+SDK para implementar tracking onsite y registrar el comportamiento de los usuarios directamente desde el sitio web.
