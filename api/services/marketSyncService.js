@@ -14,10 +14,39 @@ function isRateLimitError(err) {
   return msg.includes('429') || msg.includes('Too Many Requests');
 }
 
+const BYMA_YAHOO_SYMBOL_MAP = {
+  // Cripto e índices
+  BTC: 'BTC-USD',
+  ETH: 'ETH-USD',
+  SOL: 'SOL-USD',
+  MERVAL: '^MERV',
+  BRKB: 'BRK-B',
+  'BRK.B': 'BRK-B',
+  // BYMA / Merval con ADR en USD
+  YPFD: 'YPF',
+  PAMP: 'PAM',
+  TGSU2: 'TGS',
+  TECO2: 'TEO',
+  CRES: 'CRESY',
+  IRSA: 'IRS',
+  // BYMA / Merval puramente locales (.BA en Yahoo Finance)
+  TGNO4: 'TGNO4.BA',
+  TRAN: 'TRAN.BA',
+  METR: 'METR.BA',
+  COME: 'COME.BA',
+  ALUA: 'ALUA.BA',
+  TXAR: 'TXAR.BA',
+  BYMA: 'BYMA.BA',
+  MIRG: 'MIRG.BA',
+  VALO: 'VALO.BA',
+  AUSO: 'AUSO.BA',
+  BHIP: 'BHIP.BA',
+  CECO2: 'CECO2.BA',
+};
+
 function mapYahooSymbol(symbol) {
   const s = String(symbol || '').trim().toUpperCase();
-  const map = { BTC: 'BTC-USD', ETH: 'ETH-USD', MERVAL: '^MERV' };
-  return map[s] || s;
+  return BYMA_YAHOO_SYMBOL_MAP[s] || s;
 }
 
 function deriveMarketStateFromPeriod(period, nowSec = Math.floor(Date.now() / 1000)) {

@@ -19,7 +19,10 @@ class SymbolSearchService {
   // Método principal para buscar símbolos
   searchSymbols(query = '') {
     if (!this.catalog) {
-      const allSymbols = [...this.getPopularSymbols(), ...this.getAllCedears(),
+      const allSymbols = [
+        ...this.getPopularSymbols(),
+        ...this.getAllCedears(),
+        ...this.getMervalBymaSymbols(),
         { symbol: 'FSLR', name: 'First Solar Inc.', sector: 'Energía', macroCategory: 'Empresas', region: 'US', currency: 'USD', type: 'Equity' },
         { symbol: 'RGTI', name: 'Rigetti Computing Inc.', sector: 'Software', macroCategory: 'Empresas', region: 'US', currency: 'USD', type: 'Equity' }
       ];
@@ -1301,6 +1304,44 @@ class SymbolSearchService {
     const seen = new Set(popular.map(s => s.symbol));
     const unique = extras.filter(s => !seen.has(s.symbol));
     return [...popular, ...unique];
+  }
+
+  // Acciones líderes de BYMA / S&P Merval y ADRs argentinos
+  getMervalBymaSymbols() {
+    return [
+      { symbol: 'YPFD', name: 'YPF S.A. (Merval / ADR YPF)', sector: 'Energía', macroCategory: 'Empresas', region: 'AR', currency: 'USD', type: 'Equity' },
+      { symbol: 'YPF', name: 'YPF S.A. (NYSE ADR)', sector: 'Energía', macroCategory: 'Empresas', region: 'AR', currency: 'USD', type: 'Equity' },
+      { symbol: 'GGAL', name: 'Grupo Financiero Galicia S.A. (Merval / ADR)', sector: 'Financiero', macroCategory: 'Empresas', region: 'AR', currency: 'USD', type: 'Equity' },
+      { symbol: 'EDN', name: 'Edenor S.A. (Merval / ADR)', sector: 'Servicios Públicos', macroCategory: 'Empresas', region: 'AR', currency: 'USD', type: 'Equity' },
+      { symbol: 'PAMP', name: 'Pampa Energía S.A. (Merval / ADR PAM)', sector: 'Energía', macroCategory: 'Empresas', region: 'AR', currency: 'USD', type: 'Equity' },
+      { symbol: 'PAM', name: 'Pampa Energía S.A. (NYSE ADR)', sector: 'Energía', macroCategory: 'Empresas', region: 'AR', currency: 'USD', type: 'Equity' },
+      { symbol: 'BMA', name: 'Banco Macro S.A. (Merval / ADR)', sector: 'Financiero', macroCategory: 'Empresas', region: 'AR', currency: 'USD', type: 'Equity' },
+      { symbol: 'BBAR', name: 'BBVA Argentina S.A. (Merval / ADR)', sector: 'Financiero', macroCategory: 'Empresas', region: 'AR', currency: 'USD', type: 'Equity' },
+      { symbol: 'SUPV', name: 'Grupo Supervielle S.A. (Merval / ADR)', sector: 'Financiero', macroCategory: 'Empresas', region: 'AR', currency: 'USD', type: 'Equity' },
+      { symbol: 'CEPU', name: 'Central Puerto S.A. (Merval / ADR)', sector: 'Servicios Públicos', macroCategory: 'Empresas', region: 'AR', currency: 'USD', type: 'Equity' },
+      { symbol: 'LOMA', name: 'Loma Negra C.I.A.S.A. (Merval / ADR)', sector: 'Materiales', macroCategory: 'Empresas', region: 'AR', currency: 'USD', type: 'Equity' },
+      { symbol: 'TGSU2', name: 'Transportadora de Gas del Sur (Merval / ADR TGS)', sector: 'Energía', macroCategory: 'Empresas', region: 'AR', currency: 'USD', type: 'Equity' },
+      { symbol: 'TGS', name: 'Transportadora de Gas del Sur (NYSE ADR)', sector: 'Energía', macroCategory: 'Empresas', region: 'AR', currency: 'USD', type: 'Equity' },
+      { symbol: 'TECO2', name: 'Telecom Argentina S.A. (Merval / ADR TEO)', sector: 'Comunicaciones', macroCategory: 'Empresas', region: 'AR', currency: 'USD', type: 'Equity' },
+      { symbol: 'TEO', name: 'Telecom Argentina S.A. (NYSE ADR)', sector: 'Comunicaciones', macroCategory: 'Empresas', region: 'AR', currency: 'USD', type: 'Equity' },
+      { symbol: 'CRES', name: 'Cresud S.A. (Merval / ADR CRESY)', sector: 'Bienes Raíces', macroCategory: 'Empresas', region: 'AR', currency: 'USD', type: 'Equity' },
+      { symbol: 'CRESY', name: 'Cresud S.A. (NASDAQ ADR)', sector: 'Bienes Raíces', macroCategory: 'Empresas', region: 'AR', currency: 'USD', type: 'Equity' },
+      { symbol: 'IRSA', name: 'IRSA Inversiones y Rep. (Merval / ADR IRS)', sector: 'Bienes Raíces', macroCategory: 'Empresas', region: 'AR', currency: 'USD', type: 'Equity' },
+      { symbol: 'IRS', name: 'IRSA Inversiones y Rep. (NYSE ADR)', sector: 'Bienes Raíces', macroCategory: 'Empresas', region: 'AR', currency: 'USD', type: 'Equity' },
+      { symbol: 'TGNO4', name: 'Transportadora de Gas del Norte S.A. (BYMA)', sector: 'Energía', macroCategory: 'Empresas', region: 'AR', currency: 'ARS', type: 'Equity' },
+      { symbol: 'TRAN', name: 'Transener S.A. (BYMA)', sector: 'Servicios Públicos', macroCategory: 'Empresas', region: 'AR', currency: 'ARS', type: 'Equity' },
+      { symbol: 'METR', name: 'Metrogas S.A. (BYMA)', sector: 'Servicios Públicos', macroCategory: 'Empresas', region: 'AR', currency: 'ARS', type: 'Equity' },
+      { symbol: 'COME', name: 'Sociedad Comercial del Plata S.A. (BYMA)', sector: 'Industrial', macroCategory: 'Empresas', region: 'AR', currency: 'ARS', type: 'Equity' },
+      { symbol: 'ALUA', name: 'Aluar Aluminio Argentino S.A. (BYMA)', sector: 'Industrial', macroCategory: 'Empresas', region: 'AR', currency: 'ARS', type: 'Equity' },
+      { symbol: 'TXAR', name: 'Ternium Argentina S.A. (BYMA)', sector: 'Industrial', macroCategory: 'Empresas', region: 'AR', currency: 'ARS', type: 'Equity' },
+      { symbol: 'BYMA', name: 'Bolsas y Mercados Argentinos S.A. (BYMA)', sector: 'Financiero', macroCategory: 'Empresas', region: 'AR', currency: 'ARS', type: 'Equity' },
+      { symbol: 'MIRG', name: 'Mirgor S.A. (BYMA)', sector: 'Industrial', macroCategory: 'Empresas', region: 'AR', currency: 'ARS', type: 'Equity' },
+      { symbol: 'VALO', name: 'Grupo Financiero Valores S.A. (BYMA)', sector: 'Financiero', macroCategory: 'Empresas', region: 'AR', currency: 'ARS', type: 'Equity' },
+      { symbol: 'AUSO', name: 'Autopistas del Sol S.A. (BYMA)', sector: 'Industrial', macroCategory: 'Empresas', region: 'AR', currency: 'ARS', type: 'Equity' },
+      { symbol: 'BHIP', name: 'Banco Hipotecario S.A. (BYMA)', sector: 'Financiero', macroCategory: 'Empresas', region: 'AR', currency: 'ARS', type: 'Equity' },
+      { symbol: 'CECO2', name: 'Central Costanera S.A. (BYMA)', sector: 'Servicios Públicos', macroCategory: 'Empresas', region: 'AR', currency: 'ARS', type: 'Equity' },
+      { symbol: 'ARGT', name: 'Global X MSCI Argentina ETF', sector: 'ETF', macroCategory: 'Empresas', region: 'AR', currency: 'USD', type: 'ETF' },
+    ];
   }
 
   // Limpiar cache manualmente

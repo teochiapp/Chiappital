@@ -370,11 +370,11 @@ async function captureDailyReviewsForAllUsers({
     return { executed: true, captured: 0, dateKey: arg.dateKey };
   }
 
-  // Filtrar cuentas que aún no tienen captura automática hoy
+  // Filtrar cuentas que aún no tienen captura automática o valor manual hoy
   const [alreadyCaptured] = await db.execute(
     `SELECT user_id, account_type
      FROM daily_portfolio_reviews
-     WHERE review_date = ? AND is_auto_captured = 1`,
+     WHERE review_date = ? AND (is_auto_captured = 1 OR portfolio_gain_pct IS NOT NULL)`,
     [arg.dateKey]
   );
   const doneSet = new Set(alreadyCaptured.map((r) => `${r.user_id}:${r.account_type}`));
@@ -478,7 +478,7 @@ async function getMonthDayReviews({
     isCurrentMonth &&
     arg.isWeekday &&
     arg.isAfterClose &&
-    (!todayDbRow || Number(todayDbRow.is_auto_captured) !== 1) &&
+    (!todayDbRow || (Number(todayDbRow.is_auto_captured) !== 1 && todayDbRow.portfolio_gain_pct === null)) &&
     (spySeries.has(arg.dateKey) || qqqSeries.has(arg.dateKey))
   ) {
     try {
@@ -631,6 +631,84 @@ async function saveDayReviewNote({ db, userId, accountType = 'propia', reviewDat
   return { date: cleanDate, accountType, note: trimmedNote };
 }
 
+/**
+ * Permite editar manualmente el Portfolio Gain % de cualquier día sin perder la nota.
+ * Recalcula automáticamente diff_vs_spy_pct.
+ */
+async function saveDayReviewPortfolioGain({
+  db,
+  userId,
+  accountType = 'propia',
+  reviewDate,
+  portfolioGainPct,
+  spyGainPct = null,
+  qqqGainPct = null,
+}) {
+  const cleanDate = toDateKey(reviewDate);
+  if (!cleanDate) {
+    const err = new Error('Fecha de review inválida (usar YYYY-MM-DD).');
+    err.status = 400;
+    throw err;
+  }
+
+  let parsedGain = null;
+  if (portfolioGainPct !== null && portfolioGainPct !== '' && portfolioGainPct !== undefined) {
+    const num = Number(portfolioGainPct);
+    if (!Number.isFinite(num) || Math.abs(num) > 500) {
+      const err = new Error('El rendimiento del portafolio debe ser un porcentaje numérico válido.');
+      err.status = 400;
+      throw err;
+    }
+    parsedGain = round4(num);
+  }
+
+  const [existingRows] = await db.execute(
+    `SELECT spy_gain_pct, qqq_gain_pct FROM daily_portfolio_reviews
+     WHERE user_id = ? AND account_type = ? AND review_date = ?`,
+    [userId, accountType, cleanDate]
+  );
+  const existing = existingRows?.[0] || null;
+
+  const resolvedSpy =
+    existing && existing.spy_gain_pct !== null
+      ? Number(existing.spy_gain_pct)
+      : spyGainPct !== null && spyGainPct !== undefined && Number.isFinite(Number(spyGainPct))
+        ? round4(Number(spyGainPct))
+        : null;
+
+  const resolvedQqq =
+    existing && existing.qqq_gain_pct !== null
+      ? Number(existing.qqq_gain_pct)
+      : qqqGainPct !== null && qqqGainPct !== undefined && Number.isFinite(Number(qqqGainPct))
+        ? round4(Number(qqqGainPct))
+        : null;
+
+  const diffVsSpyPct =
+    parsedGain !== null && resolvedSpy !== null ? round4(parsedGain - resolvedSpy) : null;
+
+  await db.execute(
+    `INSERT INTO daily_portfolio_reviews
+      (user_id, account_type, review_date, portfolio_gain_pct, qqq_gain_pct, spy_gain_pct, diff_vs_spy_pct, captured_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, NOW())
+     ON DUPLICATE KEY UPDATE
+       portfolio_gain_pct = VALUES(portfolio_gain_pct),
+       qqq_gain_pct = COALESCE(qqq_gain_pct, VALUES(qqq_gain_pct)),
+       spy_gain_pct = COALESCE(spy_gain_pct, VALUES(spy_gain_pct)),
+       diff_vs_spy_pct = VALUES(diff_vs_spy_pct),
+       captured_at = NOW()`,
+    [userId, accountType, cleanDate, parsedGain, resolvedQqq, resolvedSpy, diffVsSpyPct]
+  );
+
+  return {
+    date: cleanDate,
+    accountType,
+    portfolioGainPct: parsedGain,
+    spyGainPct: resolvedSpy,
+    qqqGainPct: resolvedQqq,
+    diffVsSpyPct,
+  };
+}
+
 module.exports = {
   getArgentinaNow,
   computeDailyReturnsByDate,
@@ -639,4 +717,5 @@ module.exports = {
   captureDailyReviewsForAllUsers,
   getMonthDayReviews,
   saveDayReviewNote,
+  saveDayReviewPortfolioGain,
 };

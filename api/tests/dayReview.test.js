@@ -7,6 +7,7 @@ const {
   calculatePortfolioDailyGain,
   captureDailyReviewsForAllUsers,
   getMonthDayReviews,
+  saveDayReviewPortfolioGain,
 } = require('../services/dayReviewService');
 
 test('getArgentinaNow detects 18:00 AR market close boundary and weekdays accurately', () => {
@@ -175,4 +176,33 @@ test('getMonthDayReviews returns full day count of month with SPY/QQQ returns an
   assert.equal(nov10.diffVsSpyPct, 1.5);
   assert.equal(nov10.note, 'Gran rueda de semiconductores');
   assert.equal(nov10.isAutoCaptured, true);
+});
+
+test('saveDayReviewPortfolioGain updates portfolio gain and recomputes diff vs SPY without wiping note', async () => {
+  let lastParams = null;
+  const mockDb = {
+    async execute(sql, params) {
+      if (sql.includes('SELECT spy_gain_pct')) {
+        return [[{ spy_gain_pct: '0.7500', qqq_gain_pct: '1.1000' }]];
+      }
+      if (sql.includes('INSERT INTO daily_portfolio_reviews')) {
+        lastParams = params;
+        return [{ affectedRows: 1 }];
+      }
+      return [[]];
+    },
+  };
+
+  const saved = await saveDayReviewPortfolioGain({
+    db: mockDb,
+    userId: 1,
+    accountType: 'propia',
+    reviewDate: '2026-12-17',
+    portfolioGainPct: 2.15,
+  });
+
+  assert.equal(saved.portfolioGainPct, 2.15);
+  assert.equal(saved.spyGainPct, 0.75);
+  assert.equal(saved.diffVsSpyPct, 1.4);
+  assert.ok(Array.isArray(lastParams));
 });

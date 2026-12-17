@@ -103,20 +103,45 @@ router.put('/day-reviews/:date', async (req, res) => {
     if (!['propia', 'compartida'].includes(accountType)) {
       return res.status(400).json({ error: { message: 'account_type debe ser propia o compartida.' } });
     }
-    const note = req.body?.note ?? '';
-    const { saveDayReviewNote } = require('../services/dayReviewService');
-    const saved = await saveDayReviewNote({
-      db: getPool(),
-      userId: req.user.id,
-      accountType,
-      reviewDate: req.params.date,
-      note,
-    });
-    return res.json(saved);
+    const {
+      saveDayReviewNote,
+      saveDayReviewPortfolioGain,
+    } = require('../services/dayReviewService');
+
+    const hasGain = Object.prototype.hasOwnProperty.call(req.body || {}, 'portfolio_gain_pct');
+    const hasNote = Object.prototype.hasOwnProperty.call(req.body || {}, 'note');
+
+    let result = { date: req.params.date, accountType };
+
+    if (hasGain) {
+      const gainSaved = await saveDayReviewPortfolioGain({
+        db: getPool(),
+        userId: req.user.id,
+        accountType,
+        reviewDate: req.params.date,
+        portfolioGainPct: req.body.portfolio_gain_pct,
+        spyGainPct: req.body.spy_gain_pct,
+        qqqGainPct: req.body.qqq_gain_pct,
+      });
+      result = { ...result, ...gainSaved };
+    }
+
+    if (hasNote || !hasGain) {
+      const noteSaved = await saveDayReviewNote({
+        db: getPool(),
+        userId: req.user.id,
+        accountType,
+        reviewDate: req.params.date,
+        note: req.body?.note ?? '',
+      });
+      result = { ...result, ...noteSaved };
+    }
+
+    return res.json(result);
   } catch (error) {
     console.error('Error en PUT /trades/day-reviews/:date:', error);
     return res.status(error.status || 500).json({
-      error: { message: error.status ? error.message : 'Error al guardar la nota del día.' },
+      error: { message: error.status ? error.message : 'Error al guardar el registro del día.' },
     });
   }
 });

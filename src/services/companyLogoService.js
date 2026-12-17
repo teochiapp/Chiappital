@@ -182,9 +182,20 @@ class CompanyLogoService {
   _buildCandidateUrls(symbol) {
     const upper = symbol.toUpperCase();
     const baseSymbol = upper.split('.')[0];
+    const adrAlias = {
+      YPFD: 'YPF',
+      PAMP: 'PAM',
+      TGSU2: 'TGS',
+      TECO2: 'TEO',
+      CRES: 'CRESY',
+      IRSA: 'IRS',
+    }[baseSymbol];
     const urls = [];
 
     // financialmodelingprep CDN - publico, rapido y con CORS (*)
+    if (adrAlias) {
+      urls.push('https://financialmodelingprep.com/image-stock/' + adrAlias + '.png');
+    }
     urls.push('https://financialmodelingprep.com/image-stock/' + upper + '.png');
     if (baseSymbol !== upper) {
       urls.push('https://financialmodelingprep.com/image-stock/' + baseSymbol + '.png');

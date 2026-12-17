@@ -222,6 +222,25 @@ class ApiService {
     return response.json();
   }
 
+  async saveDayReviewPortfolioGain(date, portfolioGainPct, { accountType = 'propia', spyGainPct = null, qqqGainPct = null } = {}) {
+    if (!this.token) throw new Error('Usuario no autenticado.');
+    const response = await fetch(`${this.baseURL}/trades/day-reviews/${encodeURIComponent(date)}`, {
+      method: 'PUT',
+      headers: this.getHeaders(),
+      body: JSON.stringify({
+        account_type: accountType,
+        portfolio_gain_pct: portfolioGainPct,
+        spy_gain_pct: spyGainPct,
+        qqq_gain_pct: qqqGainPct,
+      }),
+    });
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error?.message || `Error ${response.status}`);
+    }
+    return response.json();
+  }
+
   async captureDayReview(accountType = 'propia', date = null) {
     if (!this.token) throw new Error('Usuario no autenticado.');
     const response = await fetch(`${this.baseURL}/trades/day-reviews/capture`, {

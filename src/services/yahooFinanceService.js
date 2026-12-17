@@ -168,10 +168,10 @@ class YahooFinanceService {
     throw new Error('Todos los proxies CORS fallaron para: ' + targetUrl);
   }
 
-  // Helper para mapear criptomonedas y otros símbolos especiales para Yahoo Finance
+  // Helper para mapear criptomonedas, ADRs/BYMA y otros símbolos especiales para Yahoo Finance
   _mapSymbol(symbol) {
     if (!symbol) return symbol;
-    const cryptoMap = {
+    const symbolMap = {
       'BTC': 'BTC-USD',
       'ETH': 'ETH-USD',
       'SOL': 'SOL-USD',
@@ -180,9 +180,29 @@ class YahooFinanceService {
       'USDT': 'USDT-USD',
       'BRKB': 'BRK-B',
       'BRK.B': 'BRK-B',
-      'SMSN': 'SMSN.IL'
+      'SMSN': 'SMSN.IL',
+      // BYMA / Merval con ADR en USD
+      'YPFD': 'YPF',
+      'PAMP': 'PAM',
+      'TGSU2': 'TGS',
+      'TECO2': 'TEO',
+      'CRES': 'CRESY',
+      'IRSA': 'IRS',
+      // BYMA / Merval puramente locales (.BA en Yahoo)
+      'TGNO4': 'TGNO4.BA',
+      'TRAN': 'TRAN.BA',
+      'METR': 'METR.BA',
+      'COME': 'COME.BA',
+      'ALUA': 'ALUA.BA',
+      'TXAR': 'TXAR.BA',
+      'BYMA': 'BYMA.BA',
+      'MIRG': 'MIRG.BA',
+      'VALO': 'VALO.BA',
+      'AUSO': 'AUSO.BA',
+      'BHIP': 'BHIP.BA',
+      'CECO2': 'CECO2.BA',
     };
-    return cryptoMap[symbol.toUpperCase()] || symbol;
+    return symbolMap[symbol.toUpperCase()] || symbol;
   }
 
   // Fetch universal: dev usa proxy local, prod usa cascada pública.

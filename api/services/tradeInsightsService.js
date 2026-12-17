@@ -8,12 +8,15 @@ const VALID_WINDOWS = new Set([3, 5]);
 
 // Fallback para símbolos que no estén cargados en tracked_symbols
 const FALLBACK_BENCHMARK_MAP = {
-  // Argentina
+  // Argentina (ADRs y BYMA/Merval)
   YPF: 'ARGT', YPFD: 'ARGT', GGAL: 'ARGT', BMA: 'ARGT', BBAR: 'ARGT',
-  SUPV: 'ARGT', PAM: 'ARGT', CEPU: 'ARGT', TGS: 'ARGT', EDN: 'ARGT',
-  LOMA: 'ARGT', CRESY: 'ARGT', IRS: 'ARGT', VIST: 'ARGT', MELI: 'ARGT',
-  GLOB: 'ARGT', DESP: 'ARGT', CAAP: 'ARGT', TEN: 'ARGT', TX: 'ARGT',
-  ARGT: 'ARGT', COME: 'ARGT', MIRG: 'ARGT', AUSO: 'ARGT', TGNO4: 'ARGT',
+  SUPV: 'ARGT', PAM: 'ARGT', PAMP: 'ARGT', CEPU: 'ARGT', TGS: 'ARGT', TGSU2: 'ARGT',
+  TEO: 'ARGT', TECO2: 'ARGT', EDN: 'ARGT', LOMA: 'ARGT', CRESY: 'ARGT', CRES: 'ARGT',
+  IRS: 'ARGT', IRSA: 'ARGT', VIST: 'ARGT', MELI: 'ARGT', GLOB: 'ARGT', DESP: 'ARGT',
+  CAAP: 'ARGT', TEN: 'ARGT', TX: 'ARGT', ARGT: 'ARGT',
+  COME: 'ARGT', MIRG: 'ARGT', AUSO: 'ARGT', TGNO4: 'ARGT', TRAN: 'ARGT',
+  METR: 'ARGT', ALUA: 'ARGT', TXAR: 'ARGT', BYMA: 'ARGT', VALO: 'ARGT',
+  BHIP: 'ARGT', CECO2: 'ARGT',
   // Brasil
   NU: 'EWZ', PBR: 'EWZ', VALE: 'EWZ', BSBR: 'EWZ', GGB: 'EWZ',
   PAGS: 'EWZ', ITUB: 'EWZ', BBD: 'EWZ', ERJ: 'EWZ', STNE: 'EWZ',
@@ -41,7 +44,26 @@ const YAHOO_SYMBOL_OVERRIDES = {
   BTC: 'BTC-USD',
   ETH: 'ETH-USD',
   'BRK.B': 'BRK-B',
+  BRKB: 'BRK-B',
   'BF.B': 'BF-B',
+  YPFD: 'YPF',
+  PAMP: 'PAM',
+  TGSU2: 'TGS',
+  TECO2: 'TEO',
+  CRES: 'CRESY',
+  IRSA: 'IRS',
+  TGNO4: 'TGNO4.BA',
+  TRAN: 'TRAN.BA',
+  METR: 'METR.BA',
+  COME: 'COME.BA',
+  ALUA: 'ALUA.BA',
+  TXAR: 'TXAR.BA',
+  BYMA: 'BYMA.BA',
+  MIRG: 'MIRG.BA',
+  VALO: 'VALO.BA',
+  AUSO: 'AUSO.BA',
+  BHIP: 'BHIP.BA',
+  CECO2: 'CECO2.BA',
 };
 
 function toDateKey(input) {

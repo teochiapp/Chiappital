@@ -1,11 +1,140 @@
 const express = require('express');
 const router = express.Router();
 const { getPool } = require('../database/db');
-const { runSync, ensureEmaSnapshots } = require('../services/marketSyncService');
+const { runSync, ensureEmaSnapshots, fetchYahooChartDirect } = require('../services/marketSyncService');
 const { getMacroSummary, getSectorSummary } = require('../services/macroSectorService');
 const { createBondsService } = require('../services/bondsService');
 
 const bondsService = createBondsService();
+
+// Cache 6h para betas empíricos y max drawdown calculados desde Yahoo Finance
+const empiricalRiskCache = new Map();
+const EMPIRICAL_RISK_TTL_MS = 6 * 60 * 60 * 1000;
+
+// Mapeo de tickers BYMA/Merval a su ADR en USD (para Finnhub y beta en USD vs SPY)
+const BYMA_TO_ADR_MAP = {
+  YPFD: 'YPF',
+  'YPFD.BA': 'YPF',
+  'YPF.BA': 'YPF',
+  'GGAL.BA': 'GGAL',
+  'EDN.BA': 'EDN',
+  PAMP: 'PAM',
+  'PAMP.BA': 'PAM',
+  'BMA.BA': 'BMA',
+  'BBAR.BA': 'BBAR',
+  'CEPU.BA': 'CEPU',
+  'SUPV.BA': 'SUPV',
+  'LOMA.BA': 'LOMA',
+  TGSU2: 'TGS',
+  'TGSU2.BA': 'TGS',
+  TECO2: 'TEO',
+  'TECO2.BA': 'TEO',
+  CRES: 'CRESY',
+  'CRES.BA': 'CRESY',
+  IRSA: 'IRS',
+  'IRSA.BA': 'IRS',
+};
+
+function toFinnhubSymbol(sym) {
+  const upper = String(sym || '').trim().toUpperCase();
+  return BYMA_TO_ADR_MAP[upper] || upper;
+}
+
+function weeklyReturnsByKey(quotes = []) {
+  const valid = quotes
+    .map((q) => ({
+      key: q?.date ? new Date(q.date).toISOString().slice(0, 10) : null,
+      close: Number(q?.adjclose ?? q?.close),
+    }))
+    .filter((q) => q.key && Number.isFinite(q.close) && q.close > 0)
+    .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+
+  const returns = new Map();
+  let peak = 0;
+  let maxDrawdown = 0;
+  for (let i = 0; i < valid.length; i++) {
+    const c = valid[i].close;
+    if (c > peak) peak = c;
+    if (peak > 0) {
+      const dd = ((c - peak) / peak) * 100;
+      if (dd < maxDrawdown) maxDrawdown = dd;
+    }
+    if (i > 0) {
+      const prev = valid[i - 1].close;
+      if (prev > 0) returns.set(valid[i].key, (c - prev) / prev);
+    }
+  }
+  return { returns, maxDrawdown: valid.length >= 20 ? Math.round(maxDrawdown * 100) / 100 : null };
+}
+
+function computeBetaFromWeeklyReturns(stockReturns, spyReturns) {
+  const pairs = [];
+  for (const [weekKey, rStock] of stockReturns.entries()) {
+    const rSpy = spyReturns.get(weekKey);
+    if (Number.isFinite(rStock) && Number.isFinite(rSpy)) {
+      pairs.push([rStock, rSpy]);
+    }
+  }
+  if (pairs.length < 18) return null;
+  const n = pairs.length;
+  const meanX = pairs.reduce((s, [, x]) => s + x, 0) / n;
+  const meanY = pairs.reduce((s, [y]) => s + y, 0) / n;
+  let cov = 0;
+  let varX = 0;
+  for (const [y, x] of pairs) {
+    cov += (x - meanX) * (y - meanY);
+    varX += (x - meanX) * (x - meanX);
+  }
+  if (!(varX > 1e-10)) return null;
+  const beta = cov / varX;
+  const clamped = Math.max(-3, Math.min(4, beta));
+  return Math.round(clamped * 100) / 100;
+}
+
+async function computeEmpiricalRiskFromYahoo(symbols) {
+  const out = {};
+  const toFetch = [];
+  const now = Date.now();
+
+  for (const sym of symbols) {
+    const cached = empiricalRiskCache.get(sym);
+    if (cached && now - cached.at < EMPIRICAL_RISK_TTL_MS) {
+      out[sym] = cached.value;
+    } else {
+      toFetch.push(sym);
+    }
+  }
+
+  if (toFetch.length === 0) return out;
+
+  let spyReturns = null;
+  try {
+    const spyChart = await fetchYahooChartDirect('SPY', { range: '1y', interval: '1wk', timeoutMs: 12000 });
+    spyReturns = weeklyReturnsByKey(spyChart?.quotes || []).returns;
+  } catch (err) {
+    console.warn('[RiskMetrics] No se pudo obtener SPY semanal para beta empírico:', err.message);
+    return out;
+  }
+
+  await Promise.all(
+    toFetch.map(async (sym) => {
+      try {
+        const lookupSym = BYMA_TO_ADR_MAP[sym] || sym;
+        const chart = await fetchYahooChartDirect(lookupSym, { range: '1y', interval: '1wk', timeoutMs: 12000 });
+        const { returns, maxDrawdown } = weeklyReturnsByKey(chart?.quotes || []);
+        const beta = computeBetaFromWeeklyReturns(returns, spyReturns);
+        const value = { beta, max_drawdown_52w: maxDrawdown, betaSource: beta != null ? 'yahoo_empirical' : null };
+        empiricalRiskCache.set(sym, { at: now, value });
+        out[sym] = value;
+      } catch (err) {
+        console.warn(`[RiskMetrics] Beta empírico no disponible para ${sym}: ${err.message}`);
+        empiricalRiskCache.set(sym, { at: now, value: { beta: null, max_drawdown_52w: null, betaSource: null } });
+      }
+    })
+  );
+
+  return out;
+}
 
 const BOND_DEFAULT_BETAS = {
   Soberano: 0.45,
@@ -193,14 +322,14 @@ router.get('/risk-metrics', async (req, res) => {
     const metrics = {};
     const missingBetaSymbols = [];
     
-    // 2. Fetch Beta from Finnhub Basic Financials
+    // 2. Fetch Beta from Finnhub Basic Financials (mapeando BYMA a ADR cuando corresponde)
     for (const sym of symbolList) {
       metrics[sym] = { ...dbMetrics[sym], beta: null };
-      
-      if (FINNHUB_API_KEY) {
+      const finnhubSym = toFinnhubSymbol(sym);
+
+      if (FINNHUB_API_KEY && !finnhubSym.endsWith('.BA')) {
         try {
-          // Utiliza fetch nativo (Node 18+)
-          const response = await fetch(`https://finnhub.io/api/v1/stock/metric?symbol=${sym}&metric=all&token=${FINNHUB_API_KEY}`);
+          const response = await fetch(`https://finnhub.io/api/v1/stock/metric?symbol=${encodeURIComponent(finnhubSym)}&metric=all&token=${FINNHUB_API_KEY}`);
           if (response.ok) {
             const data = await response.json();
             if (data && data.metric && data.metric.beta !== undefined && data.metric.beta !== null && !isNaN(Number(data.metric.beta))) {
@@ -211,7 +340,7 @@ router.get('/risk-metrics', async (req, res) => {
           console.error(`Error fetching beta for ${sym} from Finnhub:`, err.message);
         }
       }
-      
+
       if (metrics[sym].beta === null || isNaN(metrics[sym].beta)) {
         metrics[sym].beta = null;
         missingBetaSymbols.push(sym);
@@ -219,6 +348,7 @@ router.get('/risk-metrics', async (req, res) => {
     }
 
     // 3. Beta por defecto para bonos (CompararFondos + patrones soberanos AR)
+    const remainingForEmpirical = [];
     if (missingBetaSymbols.length > 0) {
       let bondsByTicker = new Map();
       try {
@@ -243,6 +373,33 @@ router.get('/risk-metrics', async (req, res) => {
           metrics[sym].betaSource = 'bond_default';
           metrics[sym].bondType = 'Soberano';
           metrics[sym].isBond = true;
+        } else {
+          remainingForEmpirical.push(sym);
+        }
+      }
+    }
+
+    // 4. Beta empírico semanal vs SPY (+ max_drawdown_52w) desde Yahoo Finance para acciones BYMA / sin Finnhub
+    const needEmpirical = [
+      ...new Set([
+        ...remainingForEmpirical,
+        ...symbolList.filter(
+          (sym) => !metrics[sym]?.isBond && metrics[sym]?.max_drawdown_52w == null && metrics[sym]?.beta != null
+        ),
+      ]),
+    ].slice(0, 25);
+
+    if (needEmpirical.length > 0) {
+      const empirical = await computeEmpiricalRiskFromYahoo(needEmpirical);
+      for (const sym of needEmpirical) {
+        const emp = empirical[sym];
+        if (!emp) continue;
+        if (metrics[sym].beta === null && emp.beta !== null) {
+          metrics[sym].beta = emp.beta;
+          metrics[sym].betaSource = emp.betaSource || 'yahoo_empirical';
+        }
+        if (metrics[sym].max_drawdown_52w == null && emp.max_drawdown_52w !== null) {
+          metrics[sym].max_drawdown_52w = emp.max_drawdown_52w;
         }
       }
     }

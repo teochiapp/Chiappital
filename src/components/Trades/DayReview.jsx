@@ -17,6 +17,8 @@ import {
   Camera,
   Filter,
   AlertCircle,
+  Pencil,
+  X,
 } from 'lucide-react';
 import apiService from '../../services/apiService';
 import { useAccount } from '../../context/AccountContext';
@@ -417,6 +419,86 @@ const PlainPct = styled.span`
           : '#94a3b8'};
 `;
 
+/* ── Editor rápido inline de Portfolio Gain % ── */
+const GainCellWrap = styled.div`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.32rem;
+`;
+
+const EditGainBtn = styled.button`
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  background: rgba(255, 255, 255, 0.03);
+  color: #64748b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.16s ease;
+
+  &:hover {
+    color: #38bdf8;
+    background: rgba(56, 189, 248, 0.14);
+    border-color: rgba(56, 189, 248, 0.4);
+  }
+`;
+
+const InlineGainForm = styled.form`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+`;
+
+const InlineGainInput = styled.input`
+  width: 78px;
+  padding: 0.28rem 0.42rem;
+  border-radius: 7px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1.5px solid #38bdf8;
+  color: white;
+  font-family: monospace;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-align: center;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.16);
+
+  &:focus {
+    outline: none;
+  }
+`;
+
+const InlineActionBtn = styled.button`
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border: 1px solid
+    ${(p) => (p.$confirm ? 'rgba(52, 211, 153, 0.45)' : 'rgba(148, 163, 184, 0.22)')};
+  background: ${(p) =>
+    p.$confirm ? 'rgba(16, 185, 129, 0.18)' : 'rgba(255, 255, 255, 0.05)'};
+  color: ${(p) => (p.$confirm ? '#4ade80' : '#94a3b8')};
+  transition: all 0.15s ease;
+
+  &:hover:not(:disabled) {
+    filter: brightness(1.15);
+    color: white;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+`;
+
 /* ── Celda de Nota (espaciosa y cómoda para analizar el día) ── */
 const NoteWrap = styled.div`
   position: relative;
@@ -520,6 +602,11 @@ const DayReview = () => {
   const [savingDates, setSavingDates] = useState({});
   const [justSavedDates, setJustSavedDates] = useState({});
 
+  // Editor rápido inline de Portfolio Gain %
+  const [editingGainDate, setEditingGainDate] = useState(null);
+  const [gainDraft, setGainDraft] = useState('');
+  const [savingGainDate, setSavingGainDate] = useState(null);
+
   const [hideWeekends, setHideWeekends] = useState(() => {
     try {
       return localStorage.getItem(HIDE_WEEKENDS_KEY) === '1';
@@ -602,6 +689,67 @@ const DayReview = () => {
       setError(err.message || 'No se pudo capturar el cierre diario.');
     } finally {
       setCapturing(false);
+    }
+  };
+
+  const startEditGain = (day) => {
+    setEditingGainDate(day.date);
+    setGainDraft(
+      day.portfolioGainPct !== null && day.portfolioGainPct !== undefined
+        ? Number(day.portfolioGainPct).toFixed(2)
+        : ''
+    );
+  };
+
+  const cancelEditGain = () => {
+    setEditingGainDate(null);
+    setGainDraft('');
+  };
+
+  const handleSaveGain = async (e, day) => {
+    e.preventDefault();
+    const trimmed = String(gainDraft ?? '').trim().replace(',', '.').replace(/%$/, '');
+    let numericValue = null;
+    if (trimmed !== '') {
+      const parsed = Number(trimmed);
+      if (!Number.isFinite(parsed) || Math.abs(parsed) > 500) {
+        return;
+      }
+      numericValue = parsed;
+    }
+
+    setSavingGainDate(day.date);
+    try {
+      const saved = await apiService.saveDayReviewPortfolioGain(day.date, numericValue, {
+        accountType,
+        spyGainPct: day.spyGainPct,
+        qqqGainPct: day.qqqGainPct,
+      });
+
+      setDays((prev) =>
+        prev.map((d) => {
+          if (d.date !== day.date) return d;
+          const nextPort = saved?.portfolioGainPct ?? numericValue;
+          const nextSpy = d.spyGainPct;
+          const nextDiff =
+            nextPort !== null && nextSpy !== null
+              ? Math.round((nextPort - nextSpy) * 10000) / 10000
+              : null;
+          return {
+            ...d,
+            portfolioGainPct: nextPort,
+            diffVsSpyPct: saved?.diffVsSpyPct !== undefined ? saved.diffVsSpyPct : nextDiff,
+            isSavedClose: nextPort !== null,
+            isLivePreview: false,
+          };
+        })
+      );
+      setEditingGainDate(null);
+      setGainDraft('');
+    } catch (err) {
+      console.error(`Error guardando rendimiento del ${day.date}:`, err);
+    } finally {
+      setSavingGainDate(null);
     }
   };
 
@@ -835,7 +983,7 @@ const DayReview = () => {
               <Thead>
                 <tr>
                   <Th $width="135px">Fecha</Th>
-                  <Th $align="center" $width="145px">Portfolio Gain %</Th>
+                  <Th $align="center" $width="170px">Portfolio Gain %</Th>
                   <Th $align="center" $width="120px">QQQ % Gain</Th>
                   <Th $align="center" $width="120px">SPY % Gain</Th>
                   <Th $align="center" $width="150px">Diferencia (SPY)</Th>
@@ -886,17 +1034,63 @@ const DayReview = () => {
                       </Td>
 
                       <Td $align="center" $compact={day.isWeekend}>
-                        <PctBadge
-                          $val={day.portfolioGainPct}
-                          $strong
-                          title={
-                            day.coveredWeight
-                              ? `Cobertura ponderada: ${day.coveredWeight}% del portafolio`
-                              : undefined
-                          }
-                        >
-                          {formatPct(day.portfolioGainPct)}
-                        </PctBadge>
+                        {!day.isWeekend && editingGainDate === day.date ? (
+                          <InlineGainForm onSubmit={(e) => handleSaveGain(e, day)}>
+                            <InlineGainInput
+                              type="text"
+                              inputMode="decimal"
+                              placeholder="0.00"
+                              value={gainDraft}
+                              onChange={(e) => setGainDraft(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Escape') cancelEditGain();
+                              }}
+                              autoFocus
+                              disabled={savingGainDate === day.date}
+                              aria-label={`Editar Portfolio Gain % del ${day.date}`}
+                            />
+                            <InlineActionBtn
+                              type="submit"
+                              $confirm
+                              disabled={savingGainDate === day.date}
+                              title="Guardar (Enter)"
+                            >
+                              <Check size={13} strokeWidth={2.8} />
+                            </InlineActionBtn>
+                            <InlineActionBtn
+                              type="button"
+                              onClick={cancelEditGain}
+                              disabled={savingGainDate === day.date}
+                              title="Cancelar (Esc)"
+                            >
+                              <X size={13} />
+                            </InlineActionBtn>
+                          </InlineGainForm>
+                        ) : (
+                          <GainCellWrap>
+                            <PctBadge
+                              $val={day.portfolioGainPct}
+                              $strong
+                              title={
+                                day.coveredWeight
+                                  ? `Cobertura ponderada: ${day.coveredWeight}% del portafolio`
+                                  : undefined
+                              }
+                            >
+                              {formatPct(day.portfolioGainPct)}
+                            </PctBadge>
+                            {!day.isWeekend && (
+                              <EditGainBtn
+                                type="button"
+                                onClick={() => startEditGain(day)}
+                                title="Editar rendimiento propio manualmente"
+                                aria-label={`Editar rendimiento propio del ${day.date}`}
+                              >
+                                <Pencil size={12} />
+                              </EditGainBtn>
+                            )}
+                          </GainCellWrap>
+                        )}
                       </Td>
 
                       <Td $align="center" $compact={day.isWeekend}>

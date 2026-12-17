@@ -1,9 +1,9 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import IebImportModal from './IebImportModal';
 import PortfolioListExport from './PortfolioListExport';
 import { motion, AnimatePresence } from 'framer-motion';
 import styled from 'styled-components';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   TrendingUp,
   PlusCircle,
@@ -167,11 +167,31 @@ const ImportButton = styled(motion.button)`
   }
 `;
 
+const VALID_TABS = new Set(['portfolio', 'stats', 'form', 'list', 'movements', 'day-review']);
+
 const TradeLogs = () => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { accountType } = useAccount();
-  // Portafolio es la pantalla principal por defecto
-  const [activeTab, setActiveTab] = useState('portfolio');
+  // Portafolio es la pantalla principal por defecto (o ?tab=... desde recordatorios)
+  const initialTab = VALID_TABS.has(searchParams.get('tab')) ? searchParams.get('tab') : 'portfolio';
+  const [activeTab, setActiveTab] = useState(initialTab);
+
+  useEffect(() => {
+    const paramTab = searchParams.get('tab');
+    if (paramTab && VALID_TABS.has(paramTab) && paramTab !== activeTab) {
+      setActiveTab(paramTab);
+    }
+  }, [searchParams, activeTab]);
+
+  const handleTabSelect = (tabId) => {
+    setActiveTab(tabId);
+    if (searchParams.get('tab')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('tab');
+      setSearchParams(next, { replace: true });
+    }
+  };
   const {
     trades,
     openTrades,
@@ -329,7 +349,7 @@ const TradeLogs = () => {
                 role="tab"
                 aria-selected={isActive}
                 $active={isActive}
-                onClick={() => setActiveTab(tab.id)}
+                onClick={() => handleTabSelect(tab.id)}
               >
                 {isActive && (
                   <ActiveTabPill

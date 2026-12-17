@@ -64,6 +64,7 @@ import PersonalLayout from './modules/personal/components/PersonalLayout';
 
 // Global UI
 import MarketAlertModal from './components/Alerts/MarketAlertModal';
+import DayReviewReminderModal from './components/Trades/DayReviewReminderModal';
 import InvestmentBlockModal from './components/common/InvestmentBlockModal';
 
 // Componente para rutas protegidas
@@ -80,6 +81,7 @@ function App() {
                             <div className="App">
                                 <Header />
                                 <MarketAlertModal />
+                                <DayReviewReminderModal />
                                 <InvestmentBlockModal />
                             <Routes>
                             <Route path="/login" element={<LoginContainer />} />
